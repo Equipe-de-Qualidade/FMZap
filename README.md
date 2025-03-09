@@ -3,6 +3,7 @@ FMZap é um projeto privado com o intuito de automatizar o envio de checkpoints 
 
 ## Objetivo
 O objetivo principal é criar um sistema mais leve e eficiente ao que já criamos, para tal, foi elaborado um plano de ação onde podemos visualizar não só a estrutura como um todo, assim como podemos mostrar o que está sendo trabalhado e em qual etapa estamos do projeto. Para isso, podemos usar o link a baixo para ir até o fluxograma do projeto.
+
 Link: https://excalidraw.com/#room=597d04ff6967df80ae43,lR_Eo4KaQoFAsAQ7dg6MIg
 
 ### Como ver o que está sendo trabalhado
