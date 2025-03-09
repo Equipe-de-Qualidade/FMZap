@@ -15,3 +15,7 @@ git push origin main
 ## Para puxar do github para sua máquina
 
 git pull origin main
+
+## Para verificar se precisa atualizar com o git push ou não
+
+git status
