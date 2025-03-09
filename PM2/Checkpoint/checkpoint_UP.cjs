@@ -2,11 +2,19 @@
  * APIs importadas para a execução do código
  */
 require('module').globalPaths.push('../../node_modules'); //Local onde estão as APIs baixadas
-const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth } = require('whatsapp-web.js');
-const os = require('os');
-const puppeteer = require('puppeteer');
-const { setuid } = require('process');
+const qrcode = require('qrcode-terminal'); //API para gerar QR Code 
+const { Client, LocalAuth } = require('whatsapp-web.js'); //API para o WhatsApp Web
+const os = require('os');  //API para identificar o sistema operacional 
+const puppeteer = require('puppeteer'); //API para o navegador Google Chrome
+const { setuid } = require('process'); //API para definir o usuário do processo
+const { execSync } = require('child_process'); //API para executar comandos no terminal
+/**
+ * Sistema para parar o processo de verificação de alertas
+ */
+// Função para parar o processo de verificação de alertas
+execSync('pm2 stop checkalert_UP');
+console.log('🛑 Processo de verificação de alertas parado.');
+console.log("🟩 Checkpoint's sendo iniciado");
 
 
 /**

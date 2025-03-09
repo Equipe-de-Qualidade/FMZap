@@ -17,3 +17,6 @@ npm install qrcode-terminal
 
 ### whatsapp-web.js
 npm install whatsapp-web.js
+
+### PM2
+npm install -g pm2
