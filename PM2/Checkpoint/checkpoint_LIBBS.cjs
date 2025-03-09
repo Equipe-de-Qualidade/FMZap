@@ -7,6 +7,7 @@ const { Client, LocalAuth } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
 const { setuid } = require('process');
+const { execSync } = require('child_process');
 
 
 /**
@@ -64,5 +65,10 @@ client.on('ready',async() => {
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
 });
+
+setTimeout(() => {
+    execSync('pm2 restart checkalert_UP');
+    console.log('🟩 Checkalert_UP sendo reiniciado');
+},1000);
 
 client.initialize();
