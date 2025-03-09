@@ -73,4 +73,9 @@ client.on('ready',async() => {
     console.log('🟩 Inicializando o bot...');
 });
 
+
+setTimeout(() => {
+    console.log('🟩 Iniciando o checkpoint da LIBBS...'); 
+    process.exit();
+},5000)
 client.initialize();
