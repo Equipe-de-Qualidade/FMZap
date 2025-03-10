@@ -40,15 +40,15 @@ const client = new Client({
 });
 
 /**
- * Configurações específicas da AWS
+ * Configurações específicas da LIBBS
  */
-const AWS_SIGNIN_URL = "https://us-east-2.signin.aws.amazon.com/oauth?client_id=arn%3Aaws%3Asignin%3A%3A%3Aconsole%2Fcanvas&code_challenge=3q-gQ510uxdGe7iqxLZcFCXQTdtVoqW4GVbH_T8IPq0&code_challenge_method=SHA-256&response_type=code&redirect_uri=https%3A%2F%2Fconsole.aws.amazon.com%2Fconsole%2Fhome%3FhashArgs%3D%2523%26isauthcode%3Dtrue%26oauthStart%3D1739903593845%26state%3DhashArgsFromTB_us-east-2_5e33174176e041b7";
-const AWS_TARGET_URL = "https://sa-east-1.console.aws.amazon.com/drs/home?region=sa-east-1#/sourceServers";
-const AWS_ACCOUNT_ID = "348891279197";
-const AWS_USERNAME = "monitoramento2.core";
-const AWS_PASSWORD = "WsvRXv}]zeKGVY#]qps7";
-const AWS_IMG_PATH = path.join(__dirname, 'img', 'AWS_Checkpoint.png');
-const AWS_CHAT_ID = '5511968996318@c.us';
+const LIBBS_SIGNIN_URL = "https://us-east-2.signin.aws.amazon.com/oauth?client_id=arn%3Aaws%3Asignin%3A%3A%3Aconsole%2Fcanvas&code_challenge=3q-gQ510uxdGe7iqxLZcFCXQTdtVoqW4GVbH_T8IPq0&code_challenge_method=SHA-256&response_type=code&redirect_uri=https%3A%2F%2Fconsole.aws.amazon.com%2Fconsole%2Fhome%3FhashArgs%3D%2523%26isauthcode%3Dtrue%26oauthStart%3D1739903593845%26state%3DhashArgsFromTB_us-east-2_5e33174176e041b7";
+const LIBBS_TARGET_URL = "https://sa-east-1.console.aws.amazon.com/drs/home?region=sa-east-1#/sourceServers";
+const LIBBS_ACCOUNT_ID = "348891279197";
+const LIBBS_USERNAME = "monitoramento2.core";
+const LIBBS_PASSWORD = "WsvRXv}]zeKGVY#]qps7";
+const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
+const LIBBS_CHAT_ID = '5511968996318@c.us';
 
 /**
  * Função auxiliar para aguardar um determinado tempo (em ms)
@@ -58,36 +58,36 @@ function wait(ms) {
 }
 
 /**
- * Realiza o login na AWS utilizando a nova experiência.
+ * Realiza o login na LIBBS utilizando a nova experiência.
  */
-async function loginAWS(page) {
+async function loginLIBBS(page) {
     try {
         await page.waitForSelector('#account', { timeout: 20000 });
-        await page.type('#account', AWS_ACCOUNT_ID);
+        await page.type('#account', LIBBS_ACCOUNT_ID);
 
         await page.waitForSelector('#username', { timeout: 20000 });
-        await page.type('#username', AWS_USERNAME);
+        await page.type('#username', LIBBS_USERNAME);
 
         await page.waitForSelector('#password', { timeout: 20000 });
-        await page.type('#password', AWS_PASSWORD);
+        await page.type('#password', LIBBS_PASSWORD);
 
         await page.waitForSelector('#signin_button', { timeout: 20000 });
         await page.click('#signin_button');
 
         await page.waitForFunction(() => window.location.href.includes("console.aws.amazon.com"), { timeout: 30000 });
 
-        console.log("Login na AWS realizado com sucesso");
+        console.log("Login na LIBBS realizado com sucesso");
         return true;
     } catch (error) {
-        console.error("Falha no login da AWS:", error);
+        console.error("Falha no login da LIBBS:", error);
         return false;
     }
 }
 
 /**
- * Fluxo principal para capturar o checkpoint da AWS e enviar a imagem via WhatsApp.
+ * Fluxo principal para capturar o checkpoint da LIBBS e enviar a imagem via WhatsApp.
  */
-async function checkAWSCheckpointAndSend() {
+async function checkLIBBSCheckpointAndSend() {
     const browser = await puppeteer.launch({
         headless: true,
         executablePath: browserGC,
@@ -105,15 +105,15 @@ async function checkAWSCheckpointAndSend() {
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
-        await page.goto(AWS_SIGNIN_URL, { waitUntil: 'networkidle2' });
+        await page.goto(LIBBS_SIGNIN_URL, { waitUntil: 'networkidle2' });
         await wait(10000);
-        const loggedIn = await loginAWS(page);
+        const loggedIn = await loginLIBBS(page);
         if (!loggedIn) {
-            console.error("Não foi possível logar na AWS. Abortando checkpoint.");
+            console.error("Não foi possível logar na LIBBS. Abortando checkpoint.");
             return;
         }
         await wait(10000);
-        await page.goto(AWS_TARGET_URL, { waitUntil: 'networkidle2' });
+        await page.goto(LIBBS_TARGET_URL, { waitUntil: 'networkidle2' });
         await wait(10000);
 
         await page.evaluate(() => {
@@ -122,16 +122,16 @@ async function checkAWSCheckpointAndSend() {
         await wait(2000);
         await acceptCookiesIfPresent(page);
 
-        const imgDir = path.dirname(AWS_IMG_PATH);
+        const imgDir = path.dirname(LIBBS_IMG_PATH);
         if (!fs.existsSync(imgDir)) {
             fs.mkdirSync(imgDir, { recursive: true });
         }
-        await page.screenshot({ path: AWS_IMG_PATH, fullPage: true });
-        console.log(`✅ Checkpoint salvo em: ${AWS_IMG_PATH}`);
-        await sendImageToWhatsAppAWS();
+        await page.screenshot({ path: LIBBS_IMG_PATH, fullPage: true });
+        console.log(`✅ Checkpoint salvo em: ${LIBBS_IMG_PATH}`);
+        await sendImageToWhatsAppLIBBS();
 
     } catch (error) {
-        console.error("Erro ao capturar checkpoint na AWS:", error);
+        console.error("Erro ao capturar checkpoint na LIBBS:", error);
     } finally {
         await browser.close();
     }
@@ -158,16 +158,16 @@ async function acceptCookiesIfPresent(page) {
 }
 
 /**
- * Envia a imagem do checkpoint da AWS para o grupo do WhatsApp.
+ * Envia a imagem do checkpoint da LIBBS para o grupo do WhatsApp.
  */
-async function sendImageToWhatsAppAWS() {
-    console.log(`Preparando para enviar checkpoint da AWS para o grupo ${AWS_CHAT_ID}`);
-    if (!fs.existsSync(AWS_IMG_PATH)) {
+async function sendImageToWhatsAppLIBBS() {
+    console.log(`Preparando para enviar checkpoint da LIBBS para o grupo ${LIBBS_CHAT_ID}`);
+    if (!fs.existsSync(LIBBS_IMG_PATH)) {
         console.log('❌ Arquivo de imagem não encontrado!');
         return;
     }
     try {
-        const media = MessageMedia.fromFilePath(AWS_IMG_PATH);
+        const media = MessageMedia.fromFilePath(LIBBS_IMG_PATH);
         const dataHora = new Date().toLocaleTimeString('pt-br', {
             timeZone: "America/Sao_Paulo",
             hour: '2-digit',
@@ -176,8 +176,8 @@ async function sendImageToWhatsAppAWS() {
         });
         const mensagem = `Checkpoint ${dataHora} - AWS\n\nEquipe BOC`;
         console.log('Enviando imagem e mensagem...');
-        await client.sendMessage(AWS_CHAT_ID, media, { caption: mensagem });
-        console.log(`✅ Checkpoint da AWS enviado com sucesso para ${AWS_CHAT_ID}!`);
+        await client.sendMessage(LIBBS_CHAT_ID, media, { caption: mensagem });
+        console.log(`✅ Checkpoint da LIBBS enviado com sucesso para ${LIBBS_CHAT_ID}!`);
         // Aguarda 3 segundos para garantir o envio antes de encerrar
         await wait(3000);
         await client.destroy();
@@ -196,8 +196,8 @@ client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
     setTimeout(() => {
-        console.log('🟩 Iniciando o checkpoint da AWS...');
-        checkAWSCheckpointAndSend();
+        console.log('🟩 Iniciando o checkpoint da LIBBS...');
+        checkLIBBSCheckpointAndSend();
     }, 5000);
 });
 
