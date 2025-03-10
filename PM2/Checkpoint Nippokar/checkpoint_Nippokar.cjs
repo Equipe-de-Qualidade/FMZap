@@ -64,6 +64,25 @@ async function enviarMensagem(media, captionMessage, tentativas = 3) {
 }
 
 /**
+ * Função para buscar a contagem de alertas a partir da tabela,
+ * considerando apenas as linhas que representam alertas válidos (com pelo menos 9 células)
+ */
+async function fetchAlertCount(page) {
+    try {
+        await page.waitForSelector('.list-table', { timeout: 10000 });
+        const count = await page.evaluate(() => {
+            const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
+            // Filtra apenas as linhas com 9 ou mais células (td)
+            return rows.filter(row => row.querySelectorAll('td').length >= 9).length;
+        });
+        return count;
+    } catch (error) {
+        console.error("Erro ao buscar alertas:", error);
+        return 0;
+    }
+}
+
+/**
  * Função para realizar o checkpoint no Zabbix e enviar o print via WhatsApp
  */
 async function checkpointZabbix() {
@@ -72,8 +91,8 @@ async function checkpointZabbix() {
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
+        // Login no Zabbix
         await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
-
         const dataAlerta = new Date().toLocaleTimeString('pt-br', {
             timeZone: "America/Sao_Paulo",
             hour: '2-digit',
@@ -88,18 +107,22 @@ async function checkpointZabbix() {
         ]);
         console.log(`✅ Login bem-sucedido às ${dataAlerta}`);
 
+        // Acessa a página de alertas e ajusta o zoom
         await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
-
         await page.evaluate(() => {
             document.body.style.zoom = "110%";
         });
         await new Promise(resolve => setTimeout(resolve, 2000));
 
+        // Busca a contagem de alertas ativos
+        const alertCount = await fetchAlertCount(page);
+
+        // Captura a imagem do dashboard
         const imgDir = path.join(__dirname, 'img');
         if (!fs.existsSync(imgDir)) {
             fs.mkdirSync(imgDir);
         }
-        const screenshotPath = path.join(imgDir, 'print_checkpoint_up.png');
+        const screenshotPath = path.join(imgDir, 'print_checkpoint_nippokar.png');
         await page.screenshot({
             path: screenshotPath,
             clip: { x: 0, y: 0, width: 1920, height: 1080 }
@@ -107,10 +130,11 @@ async function checkpointZabbix() {
         console.log(`✅ Print salvo em ${screenshotPath}`);
 
         const horaExecucao = new Date().toLocaleTimeString('pt-br', { hour: '2-digit', minute: '2-digit', hour12: false });
-        const captionMessage = `Checkpoint (${horaExecucao}) - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
+        // Mensagem de checkpoint atualizada com a contagem de alertas
+        const captionMessage = `Checkpoint ${horaExecucao} - ${alertCount} alertas ativos aguardando resolução\n\nEquipe BOC`;
         const media = MessageMedia.fromFilePath(screenshotPath);
 
-        // Envia a mensagem sem verificação extra, pois o cliente já está autenticado
+        // Envia a mensagem
         await enviarMensagem(media, captionMessage);
 
     } catch (error) {
@@ -138,8 +162,7 @@ const client = new Client({
     }
 });
 
-// ChatId do grupo ou contato (certifique-se de que está correto)
-// Para grupos, o id geralmente termina com '@g.us'
+// ChatId do grupo ou contato (para grupos, o id geralmente termina com '@g.us')
 const chatId = '5511968996318@c.us';
 
 client.on('qr', (qr) => {
@@ -151,7 +174,7 @@ client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
     setTimeout(async () => {
-        console.log('🟩 Iniciando o checkpoint da UP Brasil...');
+        console.log('🟩 Iniciando o checkpoint da Nippokar...');
         await checkpointZabbix();
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
         // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
