@@ -6,17 +6,10 @@ const qrcode = require('qrcode-terminal');
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
-const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 /**
- * Parando o processo de verificação de alertas
- execSync('pm2 stop checkalert_UP');
- console.log('🛑 Processo de verificação de alertas parado.');
- console.log("🟩 Checkpoint's sendo iniciado");
-
- /**
  * Configurações do Zabbix
  */
 const ZABBIX_LOGIN_URL = "http://192.168.126.132/zabbix/index.php";
@@ -38,7 +31,7 @@ if (os.platform() === 'linux') {
 }
 
 /**
- * Inicialização do Browser e do WhatsApp Web
+ * Inicialização do Browser
  */
 async function startBrowser() {
     return await puppeteer.launch({
@@ -53,6 +46,9 @@ async function startBrowser() {
     });
 }
 
+/**
+ * Função para enviar mensagem ao WhatsApp
+ */
 async function enviarMensagem(media, captionMessage, tentativas = 3) {
     for (let i = 0; i < tentativas; i++) {
         try {
@@ -67,6 +63,9 @@ async function enviarMensagem(media, captionMessage, tentativas = 3) {
     console.error("⚠️ Todas as tentativas de envio falharam.");
 }
 
+/**
+ * Função para realizar o checkpoint no Zabbix e enviar o print via WhatsApp
+ */
 async function checkpointZabbix() {
     const browser = await startBrowser();
     const page = await browser.newPage();
@@ -111,19 +110,14 @@ async function checkpointZabbix() {
         const captionMessage = `Checkpoint (${horaExecucao}) - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
         const media = MessageMedia.fromFilePath(screenshotPath);
 
-        // Confirma que o cliente está autenticado antes de enviar
-        if (client && client.info && client.info.wid) {
-            await enviarMensagem(media, captionMessage);
-        } else {
-            console.error("⚠️ Cliente não autenticado. Mensagem não enviada.");
-        }
+        // Envia a mensagem sem verificação extra, pois o cliente já está autenticado
+        await enviarMensagem(media, captionMessage);
 
     } catch (error) {
         console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
     } finally {
         await browser.close();
         console.log('🛑 Processo de print/checkpoint encerrado.');
-        // Remova o process.exit() para não encerrar o processo abruptamente
     }
 }
 
@@ -144,9 +138,9 @@ const client = new Client({
     }
 });
 
-// Certifique-se de que o chatId está correto.
-// Para enviar para um grupo, o id geralmente deve terminar com '@g.us'.
-const chatId = '120363277223054111@g.us';
+// ChatId do grupo ou contato (certifique-se de que está correto)
+// Para grupos, o id geralmente termina com '@g.us'
+const chatId = '5511968996318@c.us';
 
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
@@ -156,9 +150,15 @@ client.on('qr', (qr) => {
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
-    setTimeout(() => {
+    setTimeout(async () => {
         console.log('🟩 Iniciando o checkpoint da UP Brasil...');
-        checkpointZabbix();
+        await checkpointZabbix();
+        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
+        // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
+        setTimeout(async () => {
+            await client.destroy();
+            process.exit(0);
+        }, 2000);
     }, 5000);
 });
 
