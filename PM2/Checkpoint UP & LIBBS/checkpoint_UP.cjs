@@ -14,8 +14,8 @@ const path = require('path');
  */
 const ZABBIX_LOGIN_URL = "http://192.168.126.132/zabbix/index.php";
 const ZABBIX_DASHBOARD_URL = "http://192.168.126.132/zabbix/zabbix.php?action=dashboard.view&ddreset=1";
-const USERNAME = "login";
-const PASSWORD = "senha";
+const USERNAME = "altsecadmin";
+const PASSWORD = "Core@2024";
 
 /**
  * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
