@@ -24,7 +24,7 @@ let browserGC;
 if (os.platform() === 'linux') {
     browserGC = '/usr/bin/google-chrome';
 } else if (os.platform() === 'win32') {
-    browserGC = 'C:\Program File\Google\Chrome\Application\chrome.exe';
+    browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 } else {
     console.log('Sistema operacional não suportado.');
     process.exit();
