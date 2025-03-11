@@ -14,8 +14,8 @@ const path = require('path');
  */
 const ZABBIX_LOGIN_URL = "http://192.168.126.132/zabbix/index.php";
 const ZABBIX_DASHBOARD_URL = "http://192.168.126.132/zabbix/zabbix.php?action=dashboard.view&ddreset=1";
-const USERNAME = "altsecadmin";
-const PASSWORD = "Core@2024";
+const USERNAME = "login";
+const PASSWORD = "senha";
 
 /**
  * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
@@ -24,7 +24,7 @@ let browserGC;
 if (os.platform() === 'linux') {
     browserGC = '/usr/bin/google-chrome';
 } else if (os.platform() === 'win32') {
-    browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+    browserGC = 'C:\Program File\Google\Chrome\Application\chrome.exe';
 } else {
     console.log('Sistema operacional não suportado.');
     process.exit();
@@ -45,53 +45,6 @@ async function startBrowser() {
         defaultViewport: null
     });
 }
-
-
-/**
- * Inicializando o cliente do WhatsApp Web
- */
-const client = new Client({
-    authStrategy: new LocalAuth(),
-    puppeteer: {
-        headless: true,
-        executablePath: browserGC,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
-        ],
-        defaultViewport: null
-    }
-});
-
-// ChatId do grupo ou contato (certifique-se de que está correto)
-// Para grupos, o id geralmente termina com '@g.us'
-const chatId = '120363395485533355@g.us';
-
-client.on('qr', (qr) => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
-    qrcode.generate(qr, { small: true });
-});
-
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    setTimeout(async () => {
-        console.log('🟩 Iniciando o checkpoint da UP Brasil...');
-        await checkpointZabbix();
-        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-        // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
-        setTimeout(async () => {
-            await client.destroy();
-            process.exit(0);
-        }, 2000);
-    }, 5000);
-});
-
-client.on('disconnected', (reason) => {
-    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
-    client.initialize();
-});
 
 /**
  * Função para enviar mensagem ao WhatsApp
@@ -168,5 +121,50 @@ async function checkpointZabbix() {
     }
 }
 
+/**
+ * Inicializando o cliente do WhatsApp Web
+ */
+const client = new Client({
+    authStrategy: new LocalAuth(),
+    puppeteer: {
+        headless: true,
+        executablePath: browserGC,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--window-size=1920,1080'
+        ],
+        defaultViewport: null
+    }
+});
+
+// ChatId do grupo ou contato (certifique-se de que está correto)
+// Para grupos, o id geralmente termina com '@g.us'
+const chatId = '120363395485533355@g.us';
+
+client.on('qr', (qr) => {
+    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
+    qrcode.generate(qr, { small: true });
+});
+
+client.on('ready', async () => {
+    console.log('⭐ Cliente autenticado com sucesso!');
+    console.log('🟩 Inicializando o bot...');
+    setTimeout(async () => {
+        console.log('🟩 Iniciando o checkpoint da UP Brasil...');
+        await checkpointZabbix();
+        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
+        // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
+        setTimeout(async () => {
+            await client.destroy();
+            process.exit(0);
+        }, 2000);
+    }, 5000);
+});
+
+client.on('disconnected', (reason) => {
+    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
+    client.initialize();
+});
 
 client.initialize();
