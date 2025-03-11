@@ -163,7 +163,7 @@ const client = new Client({
 });
 
 // ChatId do grupo ou contato (para grupos, o id geralmente termina com '@g.us')
-const chatId = '5511968996318@c.us';
+const chatId = '120363395485533355@g.us';
 
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
