@@ -105,7 +105,11 @@ async function checkLIBBSCheckpointAndSend() {
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
-        await page.goto(LIBBS_SIGNIN_URL, { waitUntil: 'networkidle2' });
+        const response = await page.goto(LIBBS_SIGNIN_URL, { waitUntil: 'networkidle2' });
+        if (!response || !response.ok()) {
+            console.error("❌ Erro ao conectar na AWS");
+            throw new Error("Erro ao conectar na AWS");
+        }
         await wait(10000);
         const loggedIn = await loginLIBBS(page);
         if (!loggedIn) {
