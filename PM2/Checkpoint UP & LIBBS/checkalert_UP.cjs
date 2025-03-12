@@ -8,8 +8,6 @@ const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
-const { isTypedArray } = require('util/types');
-const { arrayBuffer } = require('stream/consumers');
 
 /**
  * Configurações do Zabbix
@@ -22,25 +20,50 @@ const USERNAME = "altsecadmin";
 const PASSWORD = "Core@2024";
 
 /**
- * Várriveis de controle de número ou grupo para envio de mensagens
+ * Configurações do WhatsApp
  */
-// const chatId é o número do grupo para envio de mensagens
 const chatId = '120363395485533355@g.us';
-// const controleNumber é o número do contato para envio de mensagens quando ocorre uma massiva
-const controleNumber = '120363395485533355@g.us';
+const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em caso de massiva
 
 /**
- * Variáveis globais
+ * Variáveis globais e cache
  */
 let browserGC;
-let totalAlertCount;
-let Gerais = [], ControlM = [], Firewall = [];
 let cacheFile = path.join(__dirname, 'cache.json');
+const MIN_DURATION = 3; // minutos
+const MAX_DURATION = 7; // minutos
 
 /**
- * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
+ * Função para carregar o cache de alertas já enviados
  */
+function loadCache() {
+    if (fs.existsSync(cacheFile)) {
+        try {
+            const data = fs.readFileSync(cacheFile, 'utf8');
+            return JSON.parse(data);
+        } catch (err) {
+            console.error('Erro ao ler o cache:', err);
+            return [];
+        }
+    } else {
+        return [];
+    }
+}
 
+/**
+ * Função para salvar o cache atualizado
+ */
+function saveCache(cache) {
+    try {
+        fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 2));
+    } catch (err) {
+        console.error('Erro ao salvar o cache:', err);
+    }
+}
+
+/**
+ * Determina o caminho do Chrome de acordo com o SO
+ */
 if (os.platform() === 'linux') {
     browserGC = '/usr/bin/google-chrome';
 } else if (os.platform() === 'win32') {
@@ -65,9 +88,10 @@ async function startBrowser() {
         defaultViewport: null
     });
 }
+
 /**
- *  Inicialização do cliente, caso ele não esteja autenticado, exibe o QR Code.
- */ 
+ * Inicialização do Cliente WhatsApp
+ */
 const client = new Client({
     authStrategy: new LocalAuth(),
     puppeteer: {
@@ -81,163 +105,176 @@ const client = new Client({
         defaultViewport: null
     }
 });
-/**
- * Função para autenticar o cliente no WhatsApp por meio do QR Code.
- */
+
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
     qrcode.generate(qr, { small: true });
 });
+
 /**
- * Função para enviar mensagem ao WhatsApp quando tiver alerta novo
+ * Função para envio de mensagens
+ * (Adapte esta função conforme sua lógica de fila ou envio)
  */
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    console.log('🟡 Verificando se há alertas no dash, verificando Alertas Gerais');
-    await viewAlertsGerais();
-    if(Gerais.length > 0){
-        
-    }else{
-        console.log('🟡Não há alertas Gerais, iniciando verificação do ControlM');
-        await viewAlertsControlM();
-        if(ControlM.length > 0){
+function enqueueMessage({ chatId, message }) {
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
 
-        }else{
-            console.log('🟡 Não há alertas no ControlM, iniciando verificação do Firewall');
-            await viewAlertsFirewall();
-            if(Firewall.length > 0){
-
-            }else{
-                console.log('🟡 Não há alertas no Firewall');
-                setTimeout((){
-                    console.log('🟡 Encerrando o cliente...');
-                }, 3000);
-                process.exit();
-            }
-        }   
-    }
-}, 5000);
 /**
- * Função para logar no Zabbix
+ * Função para fazer login no Zabbix
  */
 async function loginZabbix() {
-    console.log('🟡 Verificando se tem novos alertas...');
-    browserGC = await startBrowser();
-    const page = await browserGC.newPage();
-    await page.setViewport({ width: 1920, height: 1080 });
-    await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
-    await page.type('#name', USERNAME);
-    await page.type('#password', PASSWORD);
-    await Promise.all([
-        page.click('#enter'),
-        page.waitForNavigation({ waitUntil: 'networkidle0' })
-    ]);
-};
+    console.log('🟡 Realizando login no Zabbix...');
+    try {
+        const browser = await startBrowser();
+        const page = await browser.newPage();
+        await page.setViewport({ width: 1920, height: 1080 });
+        await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
+        await page.type('#name', USERNAME);
+        await page.type('#password', PASSWORD);
+        await Promise.all([
+            page.click('#enter'),
+            page.waitForNavigation({ waitUntil: 'networkidle0' })
+        ]);
+        console.log('✅ Login no Zabbix realizado com sucesso.');
+        return { browser, page };
+    } catch (error) {
+        console.error('❌ Erro ao conectar no site do Zabbix:', error);
+        process.exit(1);
+    }
+}
+
 /**
- * Verificação de alertas Gerais, ControlM e Firewall, verificando se tem alertas e se eles são > que information
+ * Função auxiliar para converter duração (ex.: "3m20s", "1h2m") em minutos
+ */
+function parseDurationToMinutes(durationStr) {
+    let hours = 0, minutes = 0, seconds = 0;
+    const matchH = durationStr.match(/(\d+)h/);
+    if (matchH) { hours = parseInt(matchH[1]); }
+    const matchM = durationStr.match(/(\d+)m/);
+    if (matchM) { minutes = parseInt(matchM[1]); }
+    const matchS = durationStr.match(/(\d+)s/);
+    if (matchS) { seconds = parseInt(matchS[1]); }
+    return hours * 60 + minutes + (seconds / 60);
+}
+
+/**
+ * Função para extrair alertas de uma página do Zabbix.
+ * Tenta extrair: host, problem, startTime, durationStr e severity.
+ * Ajuste os seletores conforme a estrutura real do DOM.
+ */
+async function extractAlerts(page) {
+    await page.waitForSelector('.problemHeader');
+    const alerts = await page.evaluate(() => {
+        return Array.from(document.querySelectorAll('.problemHeader')).map(el => {
+            const severity = el.querySelector('.severity') ? el.querySelector('.severity').innerText.trim() : '';
+            const host = el.querySelector('.host') ? el.querySelector('.host').innerText.trim() : 'N/A';
+            const problem = el.querySelector('.description') ? el.querySelector('.description').innerText.trim() : 'N/A';
+            const startTime = el.querySelector('.startTime') ? el.querySelector('.startTime').innerText.trim() : 'N/A';
+            const durationStr = el.querySelector('.duration') ? el.querySelector('.duration').innerText.trim() : '0m';
+            return { host, problem, startTime, durationStr, severity };
+        });
+    });
+    return alerts;
+}
+
+/**
+ * Funções para extrair alertas por tipo
  */
 async function viewAlertsGerais() {
-    console.log('🟡 Verificando se tem alertas...');
-    await loginZabbix();
-    const page = await browserGC.newPage();
-    await page.setViewport({ width: 1920, height: 1080 });
-    await page.goto(URL_Gerais, { waitUntil: 'networkidle0' }); // URL de alertas Gerais
-    await page.waitForSelector('.problemHeader');
+    console.log('🟡 Verificando alertas Gerais...');
+    const { browser, page } = await loginZabbix();
+    await page.goto(URL_Gerais, { waitUntil: 'networkidle0' });
+    const alerts = await extractAlerts(page);
+    await browser.close();
+    return alerts.filter(alert => alert.severity !== 'Information');
+}
 
-    Gerais = await page.evaluate(() => {
-        let element = document.querySelector('.problemHeader');
-        return Array.from(element).map(element => {
-            let severity = element.querySelector('.severity').innerText;
-            let description = element.querySelector('.description').innerText;
-            return severity !== 'Information' ? { severity, description } : null;
-        }).filter(alert => alert !== null);
-    });
-
-    console.log('🟢 Alertas Gerais:', Gerais);
-    return Gerais;
-};
 async function viewAlertsControlM() {
-    console.log('🟡 Verificando se tem alertas...');
-    await loginZabbix();
-    const page = await browserGC.newPage();
-    await page.setViewport({ width: 1920, height: 1080 });
-    await page.goto(URL_ControlM, { waitUntil: 'networkidle0' }); // URL de alertas ControlM
-    await page.waitForSelector('.problemHeader');
-
-    ControlM = await page.evaluate(() => {
-        let element = document.querySelector('.problemHeader');
-        return Array.from(element).map(element => {
-            let severity = element.querySelector('.severity').innerText;
-            let description = element.querySelector('.description').innerText;
-            return severity !== 'Information' ? { severity, description } : null;
-        }).filter(alert => alert !== null);
-    });
-
-    console.log('🟢 Alertas ControlM:', ControlM);
-    return ControlM;
+    console.log('🟡 Verificando alertas ControlM...');
+    const { browser, page } = await loginZabbix();
+    await page.goto(URL_ControlM, { waitUntil: 'networkidle0' });
+    const alerts = await extractAlerts(page);
+    await browser.close();
+    return alerts.filter(alert => alert.severity !== 'Information');
 }
+
 async function viewAlertsFirewall() {
-    console.log('🟡 Verificando se tem alertas...');
-    await loginZabbix();
-    const page = await browserGC.newPage();
-    await page.setViewport({ width: 1920, height: 1080 });
-    await page.goto(URL_Firewall, { waitUntil: 'networkidle0' }); // URL de alertas Firewall
-    await page.waitForSelector('.problemHeader');
-
-    Firewall = await page.evaluate(() => {
-        let element = document.querySelector('.problemHeader');
-        return Array.from(element).map(element => {
-            let severity = element.querySelector('.severity').innerText;
-            let description = element.querySelector('.description').innerText;
-            return severity !== 'Information' ? { severity, description } : null;
-        }).filter(alert => alert !== null);
-    });
-    console.log('🟢 Alertas Firewall:', Firewall);
-    return Firewall;
+    console.log('🟡 Verificando alertas Firewall...');
+    const { browser, page } = await loginZabbix();
+    await page.goto(URL_Firewall, { waitUntil: 'networkidle0' });
+    const alerts = await extractAlerts(page);
+    await browser.close();
+    return alerts.filter(alert => alert.severity !== 'Information');
 }
+
 /**
- * Função para enviar mensagem ao WhatsApp quando tiver alertas novos
+ * Função para enviar alerta individual
  */
-async function sendAlertMessage(chatId,) {
-    console.log('🟡 Preparando para enviar mensagem de alerta');
-    try{
-        enqueueMessage({chatId,message:'Notificamos o seguinte evento\n'}) //Mensagem que será enviada, precisa ser editada para por o alerta
-        console.log('🟢 Mensagem de alerta enviada com sucesso');
-    }catch(error){
-        console.error('🔴 Erro ao enviar mensagem de alerta', error);
-        try{
-            console.log('🟡 Tentando enviar mensagem de alerta novamente');
-            enqueueMessage({chatId,message:'Notificamos o seguinte evento\n'}) //Mensagem que será enviada, precisa ser editada para por o alerta
-            console.log('🟢 Mensagem de alerta enviada com sucesso');
-        }catch(error){
-            console.error('🔴 Erro ao enviar mensagem de alerta', error,'encerrando programa!');
-            
+async function sendAlertMessage(chatId, alert) {
+    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Início:* ${alert.startTime}\n*Duração:* ${alert.durationStr}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
+    console.log('🟡 Preparando para enviar alerta:', message);
+    enqueueMessage({ chatId, message });
+}
+
+/**
+ * Função para enviar mensagem massiva em caso de mais de 10 alertas novos
+ */
+async function sendMassiveMessage(controleNumber, count) {
+    const message = `⚠️ Foram detectados ${count} alertas novos de uma só vez. Envio individual cancelado. Verifique imediatamente! ⚠️\n\nEquipe BOC`;
+    console.log('🟡 Preparando para enviar mensagem massiva:', message);
+    enqueueMessage({ chatId: controleNumber, message });
+}
+
+/**
+ * Função principal para processamento dos alertas
+ */
+async function processAlerts() {
+    // Carrega o cache de alertas já enviados
+    let cache = loadCache();
+    let cacheSet = new Set(cache); // Chaves únicas já enviadas
+
+    // Extrai alertas de todas as fontes
+    const gerais = await viewAlertsGerais();
+    const controlM = await viewAlertsControlM();
+    const firewall = await viewAlertsFirewall();
+    const allAlerts = [...gerais, ...controlM, ...firewall];
+
+    // Filtra alertas novos, verificando o tempo (duração) e se não estão no cache
+    let newAlerts = [];
+    for (let alert of allAlerts) {
+        const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
+        if (cacheSet.has(uniqueKey)) continue; // Já enviado
+        const durationMinutes = parseDurationToMinutes(alert.durationStr);
+        if (durationMinutes > MIN_DURATION && durationMinutes <= MAX_DURATION) {
+            newAlerts.push({ ...alert, uniqueKey });
         }
-        process.exit();
     }
 
-};
-/**
- * Função para enviar mensagem ao WhatsApp quando tiver massiva
- */
-async function sendMassiveMessage(controleNumber) {
-    console.log('🟡 Preparando para enviar mensagem de massiva');
-    try{
-        enqueueMessage({controleNumber,message:'Notificamos que temos "Colocar o número de alertas aqui" alertas na tela\n\n Equipe BOC'}) //Mensagem que será enviada
-        console.log('🟢 Mensagem de massiva enviada com sucesso');
-    }catch(error){
-        console.error('🔴 Erro ao enviar mensagem de massiva', error);
-        try{
-            console.log('🟡 Tentando enviar mensagem de massiva novamente');
-            enqueueMessage({controleNumber,message:'Notificamos que temos "Colocar o número de alertas aqui" alertas na tela\n\n Equipe BOC'}) //Mensagem que será enviada
-            console.log('🟢 Mensagem de massiva enviada com sucesso');
-        }catch(error){
-            console.error('🔴 Erro ao enviar mensagem de massiva', error,'encerrando programa!');
-            
+    console.log(`🟢 Total de alertas novos elegíveis: ${newAlerts.length}`);
+
+    if (newAlerts.length > 10) {
+        // Se houver mais de 10 alertas novos, envia mensagem massiva
+        await sendMassiveMessage(controleNumber, newAlerts.length);
+    } else {
+        // Envia alerta individualmente
+        for (let alert of newAlerts) {
+            await sendAlertMessage(chatId, alert);
+            cacheSet.add(alert.uniqueKey);
         }
-        process.exit();
     }
+
+    // Atualiza o cache
+    saveCache(Array.from(cacheSet));
+
+    console.log('🟢 Processamento de alertas concluído. Encerrando execução.');
+    setTimeout(() => process.exit(), 3000);
 }
+
+client.on('ready', async () => {
+    console.log('⭐ Cliente autenticado com sucesso!');
+    await processAlerts();
+});
 
 client.initialize();
