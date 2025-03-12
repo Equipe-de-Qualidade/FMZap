@@ -92,7 +92,12 @@ async function checkpointZabbix() {
 
     try {
         // Login no Zabbix
-        await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
+        const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
+        if (!response || !response.ok()) {
+            console.error("❌ Erro ao conectar no site do Zabbix");
+            throw new Error("Erro ao conectar no site do Zabbix");
+        }
+
         const dataAlerta = new Date().toLocaleTimeString('pt-br', {
             timeZone: "America/Sao_Paulo",
             hour: '2-digit',
