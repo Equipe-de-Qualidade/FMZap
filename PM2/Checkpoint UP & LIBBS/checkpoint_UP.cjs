@@ -110,7 +110,7 @@ async function checkpointZabbix() {
         console.log(`✅ Print salvo em ${screenshotPath}`);
 
         const horaExecucao = new Date().toLocaleTimeString('pt-br', { hour: '2-digit', minute: '2-digit', hour12: false });
-        const captionMessage = `Checkpoint (${horaExecucao}) - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
+        const captionMessage = `Checkpoint ${horaExecucao} - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
         const media = MessageMedia.fromFilePath(screenshotPath);
 
         // Envia a mensagem sem verificação extra, pois o cliente já está autenticado
