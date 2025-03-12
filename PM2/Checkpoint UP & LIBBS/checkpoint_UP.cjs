@@ -72,7 +72,11 @@ async function checkpointZabbix() {
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
-        await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
+        const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
+        if (!response || !response.ok()) {
+            console.error("❌ Erro ao conectar no site do Zabbix");
+            throw new Error("Erro ao conectar no site do Zabbix");
+        }
 
         const dataAlerta = new Date().toLocaleTimeString('pt-br', {
             timeZone: "America/Sao_Paulo",
@@ -89,7 +93,6 @@ async function checkpointZabbix() {
         console.log(`✅ Login bem-sucedido às ${dataAlerta}`);
 
         await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
-
         await page.evaluate(() => {
             document.body.style.zoom = "110%";
         });
