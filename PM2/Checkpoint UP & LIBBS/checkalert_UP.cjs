@@ -167,7 +167,7 @@ function parseDurationToMinutes(durationStr) {
  * Ajuste os seletores conforme a estrutura real do DOM.
  */
 async function extractAlerts(page) {
-    await page.waitForSelector('.problemHeader',{visible:true, timeout: 30000});//Aguarda 30 segundos para carregar a página
+    await page.waitForSelector('.list-table',{visible:true, timeout: 30000});//Aguarda 30 segundos para carregar a página
     const alerts = await page.evaluate(() => {
         return Array.from(document.querySelectorAll('.problemHeader')).map(el => {
             const severity = el.querySelector('.severity') ? el.querySelector('.severity').innerText.trim() : '';
