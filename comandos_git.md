@@ -8,7 +8,7 @@ git clone [Link do repositório]
 
 git add .
 
-git commit -m "[Título do commit (Ele não pode ser repetido)]"
+git commit -m "[Título do commit (Ele não pode ser repetido)]" ou git commit -m "Título do commit" -m "Descrição"
 
 git push origin main
 
