@@ -93,7 +93,9 @@ async function startBrowser() {
  * Inicialização do Cliente WhatsApp
  */
 const client = new Client({
-    authStrategy: new LocalAuth(),
+    authStrategy: new LocalAuth({
+        dataSession:'wwebjs_auth/session'
+    }),
     puppeteer: {
         headless: true,
         executablePath: browserGC,

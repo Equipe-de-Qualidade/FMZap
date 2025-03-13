@@ -128,7 +128,9 @@ async function checkpointZabbix() {
  * Inicializando o cliente do WhatsApp Web
  */
 const client = new Client({
-    authStrategy: new LocalAuth(),
+    authStrategy: new LocalAuth({
+        dataSession:'wwebjs_auth/session'
+    }),
     puppeteer: {
         headless: true,
         executablePath: browserGC,
