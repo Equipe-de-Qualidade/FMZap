@@ -5,7 +5,7 @@ module.exports = {
             script: "PM2/Checkpoint_UP_E_LIBBS/checkalert_UP.cjs", // Script que será executado
             cron_restart: "*/2 * * * *", // Executa a cada 2 minutos
             interpreter: "node", // Define o interpretador
-            autorestart: true, // Não reinicia automaticamente
+            autorestart: false, // Não reinicia automaticamente
             watch: false, // Não monitora alterações no script
             log_date_format: "YYYY-MM-DD HH:mm:ss",// Formato da data no log
             merge_logs: true,// Mescla os logs
@@ -18,7 +18,7 @@ module.exports = {
             script: "PM2/Checkpoint_UP_E_LIBBS/checkpoint_UP.cjs", // Script que será executado
             cron_restart: "0 0,2,4,6,8,10,12,14,16,18,20,22 * * *", // Executa nos horários pares 
             interpreter: "node", // Define o interpretador
-            autorestart: true, // Não reinicia automaticamente
+            autorestart: false, // Não reinicia automaticamente
             watch: false, // Não monitora alterações no script
             log_date_format: "YYYY-MM-DD HH:mm:ss",// Formato da data no log
             merge_logs: true,// Mescla os logs
