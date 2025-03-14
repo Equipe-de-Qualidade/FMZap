@@ -22,8 +22,8 @@ const PASSWORD = "Core@2024";
 /**
  * Configurações do WhatsApp
  */
-const chatId = '120363395485533355@g.us';
-const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em caso de massiva
+const chatId = '5511968996318@c.us';
+const controleNumber = '5511968996318@c.us'; // Grupo interno para aviso em caso de massiva
 
 /**
  * Variáveis globais e cache
@@ -93,9 +93,7 @@ async function startBrowser() {
  * Inicialização do Cliente WhatsApp
  */
 const client = new Client({
-    authStrategy: new LocalAuth({
-        dataSession:'wwebjs_auth/session'
-    }),
+    authStrategy: new LocalAuth(),
     puppeteer: {
         headless: true,
         executablePath: browserGC,
@@ -167,19 +165,30 @@ function parseDurationToMinutes(durationStr) {
  * Ajuste os seletores conforme a estrutura real do DOM.
  */
 async function extractAlerts(page) {
-    await page.waitForSelector('.list-table',{visible:true, timeout: 30000});//Aguarda 30 segundos para carregar a página
+    // Aguarda o carregamento da tabela de alertas
+    await page.waitForSelector('.list-table', { timeout: 10000 });
+    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra para garantir que os dados estejam carregados
+
+    // Extrai os alertas a partir das linhas da tabela
     const alerts = await page.evaluate(() => {
-        return Array.from(document.querySelectorAll('.problemHeader')).map(el => {
-            const severity = el.querySelector('.severity') ? el.querySelector('.severity').innerText.trim() : '';
-            const host = el.querySelector('.host') ? el.querySelector('.host').innerText.trim() : 'N/A';
-            const problem = el.querySelector('.description') ? el.querySelector('.description').innerText.trim() : 'N/A';
-            const startTime = el.querySelector('.startTime') ? el.querySelector('.startTime').innerText.trim() : 'N/A';
-            const durationStr = el.querySelector('.duration') ? el.querySelector('.duration').innerText.trim() : '0m';
-            return { host, problem, startTime, durationStr, severity };
+        const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
+        const alertData = [];
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            // Se não houver colunas suficientes, ignora a linha
+            if (cells.length < 9) return;
+            const startTime = cells[0].innerText.trim();
+            const severity = cells[2].innerText.trim();
+            const host = cells[6].innerText.trim();
+            const problem = cells[7].innerText.trim();
+            const durationStr = cells[8].innerText.trim();
+            alertData.push({ host, problem, severity, startTime, durationStr });
         });
+        return alertData;
     });
     return alerts;
 }
+
 
 /**
  * Funções para extrair alertas por tipo
@@ -190,7 +199,8 @@ async function viewAlertsGerais() {
     await page.goto(URL_Gerais, { waitUntil: 'networkidle0' });
     const alerts = await extractAlerts(page);
     await browser.close();
-    return alerts.filter(alert => alert.severity !== 'Information');
+    // Retorna todos os alertas, sem filtrar por severidade
+    return alerts;
 }
 
 async function viewAlertsControlM() {
@@ -199,7 +209,7 @@ async function viewAlertsControlM() {
     await page.goto(URL_ControlM, { waitUntil: 'networkidle0' });
     const alerts = await extractAlerts(page);
     await browser.close();
-    return alerts.filter(alert => alert.severity !== 'Information');
+    return alerts;
 }
 
 async function viewAlertsFirewall() {
@@ -208,7 +218,7 @@ async function viewAlertsFirewall() {
     await page.goto(URL_Firewall, { waitUntil: 'networkidle0' });
     const alerts = await extractAlerts(page);
     await browser.close();
-    return alerts.filter(alert => alert.severity !== 'Information');
+    return alerts;
 }
 
 /**
@@ -241,36 +251,69 @@ async function processAlerts() {
     const gerais = await viewAlertsGerais();
     const controlM = await viewAlertsControlM();
     const firewall = await viewAlertsFirewall();
+
+    // Log de resumo para cada dashboard
+    console.log("🟦 Resumo dos alertas por dashboard:");
+    const dashboards = [
+        { name: "Alertas Gerais", alerts: gerais },
+        { name: "ControlM", alerts: controlM },
+        { name: "Firewall", alerts: firewall }
+    ];
+    dashboards.forEach(d => {
+        const totalAlerts = d.alerts.length;
+        // Define os alertas elegíveis conforme os filtros:
+        // - Exclui alertas com severidade "Information"
+        // - Exige que a duração esteja entre MIN_DURATION e MAX_DURATION
+        const eligibleAlerts = d.alerts.filter(alert => {
+            if (alert.severity.trim() === "Information") return false;
+            const durationMinutes = parseDurationToMinutes(alert.durationStr);
+            return (durationMinutes > MIN_DURATION && durationMinutes <= MAX_DURATION);
+        });
+        console.log(`🔵 Total de alertas elegíveis no ${d.name}: ${eligibleAlerts.length} | Total de alertas (incluindo não elegíveis): ${totalAlerts}`);
+    });
+
+    // Consolida todos os alertas
     const allAlerts = [...gerais, ...controlM, ...firewall];
 
-    // Filtra alertas novos, verificando o tempo (duração) e se não estão no cache
+    // Filtra alertas novos, verificando se não estão no cache e aplicando os filtros de severidade e duração
     let newAlerts = [];
     for (let alert of allAlerts) {
         const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-        if (cacheSet.has(uniqueKey)) continue; // Já enviado
-        const durationMinutes = parseDurationToMinutes(alert.durationStr);
-        if (durationMinutes > MIN_DURATION && durationMinutes <= MAX_DURATION) {
-            newAlerts.push({ ...alert, uniqueKey });
+        if (cacheSet.has(uniqueKey)) continue; // Já foi enviado
+
+        // Filtra alertas com severidade "Information"
+        if (alert.severity.trim() === "Information") {
+            cacheSet.add(uniqueKey);
+            continue;
         }
+
+        // Converte a duração do alerta para minutos
+        const durationMinutes = parseDurationToMinutes(alert.durationStr);
+        // Verifica se a duração está entre os limites desejados
+        if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) {
+            continue;
+        }
+
+        newAlerts.push({ ...alert, uniqueKey });
     }
 
     console.log(`🟢 Total de alertas novos elegíveis: ${newAlerts.length}`);
 
+    // Se houver mais de 10 alertas novos, envia uma mensagem massiva
     if (newAlerts.length > 10) {
-        // Se houver mais de 10 alertas novos, envia mensagem massiva
         await sendMassiveMessage(controleNumber, newAlerts.length);
     } else {
-        // Envia alerta individualmente
+        // Envia alerta individualmente para cada novo alerta
         for (let alert of newAlerts) {
             await sendAlertMessage(chatId, alert);
             cacheSet.add(alert.uniqueKey);
         }
     }
 
-    // Atualiza o cache
+    // Atualiza o cache com as chaves já processadas
     saveCache(Array.from(cacheSet));
 
-    console.log('🟢 Processamento de alertas concluído. Encerrando execução.');
+    console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
     setTimeout(() => process.exit(), 3000);
 }
 
