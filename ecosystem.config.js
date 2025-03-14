@@ -7,6 +7,11 @@ module.exports = {
             interpreter: "node", // Define o interpretador
             autorestart: true, // Não reinicia automaticamente
             watch: false // Não monitora alterações no script
+            log_date_format: "YYYY-MM-DD HH:mm:ss",// Formato da data no log
+            merge_logs: true,// Mescla os logs
+            out_file: "/dev/stdout", // Envia logs para a saída padrão
+            error_file: "/dev/stderr" // Envia erros para a saída de erro padrão
+
         },
         {
             name: "checkpoint_UP", // Nome do processo
@@ -15,6 +20,10 @@ module.exports = {
             interpreter: "node", // Define o interpretador
             autorestart: true, // Não reinicia automaticamente
             watch: false // Não monitora alterações no script
+            log_date_format: "YYYY-MM-DD HH:mm:ss",// Formato da data no log
+            merge_logs: true,// Mescla os logs
+            out_file: "/dev/stdout", // Envia logs para a saída padrão
+            error_file: "/dev/stderr" // Envia erros para a saída de erro padrão
         },
     ]
 };
