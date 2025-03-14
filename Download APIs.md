@@ -8,6 +8,9 @@ transferir todas as dependências e engine para execução dos códigos node.
 ### Node
 npm install node
 
+### PM2
+npm install -g pm2
+
 ### Instalação
 npm install
 
