@@ -27,7 +27,7 @@ const controleNumber = '5511968996318@c.us'; // Grupo interno para aviso em caso
  * Variáveis globais e cache
  */
 let browserGC;
-let cacheFile = path.join(__dirname, 'cache.json');
+let cacheFile = path.join(__dirname, 'cache_Nippokar.json');
 const MIN_DURATION = 3; // minutos
 const MAX_DURATION = 7; // minutos
 
