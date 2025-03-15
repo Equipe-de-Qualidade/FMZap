@@ -3,7 +3,7 @@
  */
 require('module').globalPaths.push('../../node_modules');
 const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
+const { Client, LocalAuth } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
@@ -18,9 +18,50 @@ const USERNAME = "altsecadmin";
 const PASSWORD = "Core2023";
 
 /**
- * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
+ * Configurações do WhatsApp
+ */
+const chatId = '120363395485533355@g.us';
+const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em caso de massiva
+
+/**
+ * Variáveis globais e cache
  */
 let browserGC;
+let cacheFile = path.join(__dirname, 'cache_Nippokar.json');
+const MIN_DURATION = 3; // minutos
+const MAX_DURATION = 7; // minutos
+
+/**
+ * Função para carregar o cache de alertas já enviados
+ */
+function loadCache() {
+    if (fs.existsSync(cacheFile)) {
+        try {
+            const data = fs.readFileSync(cacheFile, 'utf8');
+            return JSON.parse(data);
+        } catch (err) {
+            console.error('Erro ao ler o cache:', err);
+            return [];
+        }
+    } else {
+        return [];
+    }
+}
+
+/**
+ * Função para salvar o cache atualizado
+ */
+function saveCache(cache) {
+    try {
+        fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 2));
+    } catch (err) {
+        console.error('Erro ao salvar o cache:', err);
+    }
+}
+
+/**
+ * Determina o caminho do Chrome de acordo com o SO
+ */
 if (os.platform() === 'linux') {
     browserGC = '/usr/bin/google-chrome';
 } else if (os.platform() === 'win32') {
@@ -47,111 +88,7 @@ async function startBrowser() {
 }
 
 /**
- * Função para enviar mensagem ao WhatsApp
- */
-async function enviarMensagem(media, captionMessage, tentativas = 3) {
-    for (let i = 0; i < tentativas; i++) {
-        try {
-            await client.sendMessage(chatId, media, { caption: captionMessage });
-            console.log(`✅ Mensagem enviada para o grupo ${chatId} com a legenda: ${captionMessage}`);
-            return;
-        } catch (error) {
-            console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
-            await new Promise(resolve => setTimeout(resolve, 3000)); // Aguarda 3 segundos antes de tentar novamente
-        }
-    }
-    console.error("⚠️ Todas as tentativas de envio falharam.");
-}
-
-/**
- * Função para buscar a contagem de alertas a partir da tabela,
- * considerando apenas as linhas que representam alertas válidos (com pelo menos 9 células)
- */
-async function fetchAlertCount(page) {
-    try {
-        await page.waitForSelector('.list-table', { timeout: 10000 });
-        const count = await page.evaluate(() => {
-            const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
-            // Filtra apenas as linhas com 9 ou mais células (td)
-            return rows.filter(row => row.querySelectorAll('td').length >= 9).length;
-        });
-        return count;
-    } catch (error) {
-        console.error("Erro ao buscar alertas:", error);
-        return 0;
-    }
-}
-
-/**
- * Função para realizar o checkpoint no Zabbix e enviar o print via WhatsApp
- */
-async function checkpointZabbix() {
-    const browser = await startBrowser();
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1920, height: 1080 });
-
-    try {
-        // Login no Zabbix
-        const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
-        if (!response || !response.ok()) {
-            console.error("❌ Erro ao conectar no site do Zabbix");
-            throw new Error("Erro ao conectar no site do Zabbix");
-        }
-
-        const dataAlerta = new Date().toLocaleTimeString('pt-br', {
-            timeZone: "America/Sao_Paulo",
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-        });
-        await page.type('input[name="name"]', USERNAME);
-        await page.type('input[name="password"]', PASSWORD);
-        await Promise.all([
-            page.click('#enter'),
-            page.waitForNavigation({ waitUntil: 'networkidle0' })
-        ]);
-        console.log(`✅ Login bem-sucedido às ${dataAlerta}`);
-
-        // Acessa a página de alertas e ajusta o zoom
-        await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
-        await page.evaluate(() => {
-            document.body.style.zoom = "110%";
-        });
-        await new Promise(resolve => setTimeout(resolve, 2000));
-
-        // Busca a contagem de alertas ativos
-        const alertCount = await fetchAlertCount(page);
-
-        // Captura a imagem do dashboard
-        const imgDir = path.join(__dirname, 'img');
-        if (!fs.existsSync(imgDir)) {
-            fs.mkdirSync(imgDir);
-        }
-        const screenshotPath = path.join(imgDir, 'print_checkpoint_nippokar.png');
-        await page.screenshot({
-            path: screenshotPath,
-            clip: { x: 0, y: 0, width: 1920, height: 1080 }
-        });
-        console.log(`✅ Print salvo em ${screenshotPath}`);
-
-        const horaExecucao = new Date().toLocaleTimeString('pt-br', { hour: '2-digit', minute: '2-digit', hour12: false });
-        // Mensagem de checkpoint atualizada com a contagem de alertas
-        const captionMessage = `Checkpoint ${horaExecucao} - ${alertCount} alertas ativos aguardando resolução\n\nEquipe BOC`;
-        const media = MessageMedia.fromFilePath(screenshotPath);
-
-        // Envia a mensagem
-        await enviarMensagem(media, captionMessage);
-
-    } catch (error) {
-        console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
-    } finally {
-        await browser.close();
-        console.log('🛑 Processo de print/checkpoint encerrado.');
-    }
-}
-
-/**
- * Inicializando o cliente do WhatsApp Web
+ * Inicialização do Cliente WhatsApp
  */
 const client = new Client({
     authStrategy: new LocalAuth(),
@@ -167,47 +104,165 @@ const client = new Client({
     }
 });
 
-// ChatId do grupo ou contato (para grupos, o id geralmente termina com '@g.us')
-const chatId = '120363395485533355@g.us';
-
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
     qrcode.generate(qr, { small: true });
 });
 
+/**
+ * Função para envio de mensagens
+ */
+function enqueueMessage({ chatId, message }) {
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
+
+/**
+ * Função para fazer login no Zabbix
+ */
+async function loginZabbix() {
+    console.log('🟡 Realizando login no Zabbix...');
+    try {
+        const browser = await startBrowser();
+        const page = await browser.newPage();
+        await page.setViewport({ width: 1920, height: 1080 });
+        await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
+        await page.type('#name', USERNAME);
+        await page.type('#password', PASSWORD);
+        await Promise.all([
+            page.click('#enter'),
+            page.waitForNavigation({ waitUntil: 'networkidle0' })
+        ]);
+        console.log('✅ Login no Zabbix realizado com sucesso.');
+        return { browser, page };
+    } catch (error) {
+        console.error('❌ Erro ao conectar no site do Zabbix:', error);
+        process.exit(1);
+    }
+}
+
+/**
+ * Função auxiliar para converter duração (ex.: "3m20s", "1h2m") em minutos
+ */
+function parseDurationToMinutes(durationStr) {
+    let hours = 0, minutes = 0, seconds = 0;
+    const matchH = durationStr.match(/(\d+)h/);
+    if (matchH) { hours = parseInt(matchH[1]); }
+    const matchM = durationStr.match(/(\d+)m/);
+    if (matchM) { minutes = parseInt(matchM[1]); }
+    const matchS = durationStr.match(/(\d+)s/);
+    if (matchS) { seconds = parseInt(matchS[1]); }
+    return hours * 60 + minutes + (seconds / 60);
+}
+
+/**
+ * Função para extrair alertas de uma página do Zabbix.
+ * Tenta extrair: host, problem, startTime, durationStr e severity.
+ */
+async function extractAlerts(page) {
+    await page.waitForSelector('.list-table', { timeout: 10000 });
+    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra para garantir o carregamento dos dados
+
+    const alerts = await page.evaluate(() => {
+        const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
+        const alertData = [];
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length < 9) return;
+            const startTime = cells[0].innerText.trim();
+            const severity = cells[2].innerText.trim();
+            const host = cells[6].innerText.trim();
+            const problem = cells[7].innerText.trim();
+            const durationStr = cells[8].innerText.trim();
+            alertData.push({ host, problem, severity, startTime, durationStr });
+        });
+        return alertData;
+    });
+    return alerts;
+}
+
+/**
+ * Função para extrair alertas do dashboard único do Zabbix.
+ */
+async function viewAlertsDashboard() {
+    console.log('🟡 Verificando alertas do Dashboard...');
+    const { browser, page } = await loginZabbix();
+    await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
+    const alerts = await extractAlerts(page);
+    await browser.close();
+    return alerts;
+}
+
+/**
+ * Função para enviar alerta individual
+ */
+async function sendAlertMessage(chatId, alert) {
+    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Início:* ${alert.startTime}\n*Duração:* ${alert.durationStr}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
+    console.log('🟡 Preparando para enviar alerta:', message);
+    enqueueMessage({ chatId, message });
+}
+
+/**
+ * Função para enviar mensagem massiva em caso de mais de 10 alertas novos
+ */
+async function sendMassiveMessage(controleNumber, count) {
+    const message = `⚠️ Foram detectados ${count} alertas novos de uma só vez. Envio individual cancelado. Verifique imediatamente! ⚠️\n\nEquipe BOC`;
+    console.log('🟡 Preparando para enviar mensagem massiva:', message);
+    enqueueMessage({ chatId: controleNumber, message });
+}
+
+/**
+ * Função principal para processamento dos alertas
+ */
+async function processAlerts() {
+    let cache = loadCache();
+    let cacheSet = new Set(cache);
+
+    // Extrai os alertas do único dashboard
+    const alerts = await viewAlertsDashboard();
+
+    console.log(`🟦 Total de alertas obtidos: ${alerts.length}`);
+
+    // Filtra alertas novos, verificando se não estão no cache e aplicando os filtros
+    let newAlerts = [];
+    for (let alert of alerts) {
+        const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
+        if (cacheSet.has(uniqueKey)) continue;
+
+        if (alert.severity.trim() === "Information") {
+            cacheSet.add(uniqueKey);
+            continue;
+        }
+
+        const durationMinutes = parseDurationToMinutes(alert.durationStr);
+        if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) {
+            continue;
+        }
+
+        newAlerts.push({ ...alert, uniqueKey });
+    }
+
+    console.log(`🟢 Total de alertas novos elegíveis: ${newAlerts.length}`);
+
+    if (newAlerts.length > 10) {
+        await sendMassiveMessage(controleNumber, newAlerts.length);
+    } else {
+        for (let alert of newAlerts) {
+            await sendAlertMessage(chatId, alert);
+            cacheSet.add(alert.uniqueKey);
+        }
+    }
+
+    saveCache(Array.from(cacheSet));
+
+    console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
+    setTimeout(() => process.exit(), 3000);
+}
+
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    
-    setTimeout(async () => {
-        console.log('🟩 Iniciando o checkpoint da Nippokar...');
-        await checkpointZabbix();
-        console.log('🟩 Checkpoint concluído. Reiniciando o alerta...');
-
-        // Inicia o checkpoint da UP após 5 segundos
-        exec('pm2 start checkpoint_UP', (error, stdout, stderr) => {
-            if (error) {
-                console.error(`Erro ao reiniciar com pm2: ${error.message}`);
-                return;
-            }
-            if (stderr) {
-                console.error(`stderr: ${stderr}`);
-                return;
-            }
-            console.log(`stdout: ${stdout}`);
-        });
-
-        // Aguarda alguns segundos antes de encerrar o cliente
-        setTimeout(async () => {
-            await client.destroy();
-            process.exit(0);
-        }, 2000);
-    }, 5000);
-});
-
-client.on('disconnected', (reason) => {
-    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
-    client.initialize();
+    await processAlerts();
 });
 
 client.initialize();

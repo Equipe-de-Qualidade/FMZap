@@ -314,20 +314,7 @@ async function processAlerts() {
     saveCache(Array.from(cacheSet));
 
     console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
-    // Função para executar o pm2 start após o timeout
-    setTimeout(() => {
-        exec('pm2 start ../Checkpoint_Nippokar/checkalert_Nippo.cjs', (error, stdout, stderr) => {
-        if (error) {
-            console.error(`Erro ao executar pm2: ${error.message}`);
-            return;
-        }
-        if (stderr) {
-            console.error(`stderr: ${stderr}`);
-            return;
-        }
-        console.log(`stdout: ${stdout}`);
-        });
-    }, timeout);
+    setTimeout(() => process.exit(), 3000);
 }
 
 client.on('ready', async () => {

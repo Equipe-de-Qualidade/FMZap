@@ -196,30 +196,12 @@ client.on('qr', (qr) => {
     qrcode.generate(qr, { small: true });
 });
 
-
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
-    
-    setTimeout(async () => {
+    setTimeout(() => {
         console.log('🟩 Iniciando o checkpoint da LIBBS...');
-        
-        await checkLIBBSCheckpointAndSend();
-
-        console.log('🟩 Checkpoint da LIBBS concluído. Iniciando pm2...');
-
-        exec('pm2 restart alert_UP', (error, stdout, stderr) => {
-            if (error) {
-                console.error(`Erro ao executar pm2: ${error.message}`);
-                return;
-            }
-            if (stderr) {
-                console.error(`stderr: ${stderr}`);
-                return;
-            }
-            console.log(`stdout: ${stdout}`);
-        });
-
+        checkLIBBSCheckpointAndSend();
     }, 5000);
 });
 
