@@ -8,6 +8,7 @@ const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
+const { exec, execSync } = require('child_process');
 
 /**
  * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
@@ -182,6 +183,10 @@ async function sendImageToWhatsAppLIBBS() {
         console.log('Enviando imagem e mensagem...');
         await client.sendMessage(LIBBS_CHAT_ID, media, { caption: mensagem });
         console.log(`✅ Checkpoint da LIBBS enviado com sucesso para ${LIBBS_CHAT_ID}!`);
+
+        console.log('Iniciando o checkalert_Nippokar...');
+        execSync(`pm2 start ../Checkpoint_Nippokar/checkalert_Nippokar.cjs`);
+        console.log('✅ checkalert_Nippokar iniciado com sucesso.');
         // Aguarda 3 segundos para garantir o envio antes de encerrar
         await wait(3000);
         await client.destroy();

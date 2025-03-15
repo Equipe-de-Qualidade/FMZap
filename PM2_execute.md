@@ -31,3 +31,13 @@ pm2 startup
 
 pm2 stop all
 pm2 delete all
+
+5. Para visualizar os logs dos scripts, rodar da seguinte forma
+
+pm2 log "Nome do executavel, exemplo: alert_UP"
+
+Outros nomes
+    checkpoint_UP
+    alert_Nippo
+    checkpoint_Nippo
+    checkpoint_Libbs
