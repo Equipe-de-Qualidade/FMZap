@@ -20,8 +20,8 @@ const PASSWORD = "Core2023";
 /**
  * Configurações do WhatsApp
  */
-const chatId = '5511968996318@c.us';
-const controleNumber = '5511968996318@c.us'; // Grupo interno para aviso em caso de massiva
+const chatId = '120363395485533355@g.us';
+const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em caso de massiva
 
 /**
  * Variáveis globais e cache
