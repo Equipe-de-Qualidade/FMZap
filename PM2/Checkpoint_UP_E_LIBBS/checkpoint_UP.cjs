@@ -164,7 +164,6 @@ client.on('ready', async () => {
         console.log('🟩 Iniciando o checkpoint da UP Brasil...');
         await checkpointZabbix();
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-    
         console.log('Iniciando próximo checkpoint...');
         execSync('pm2 start checkpoint_LIBBS.cjs');
         console.log('✅ Próximo checkpoint iniciado.');
