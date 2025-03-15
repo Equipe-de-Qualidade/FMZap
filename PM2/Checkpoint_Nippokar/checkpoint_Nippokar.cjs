@@ -178,11 +178,26 @@ client.on('qr', (qr) => {
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
+    
     setTimeout(async () => {
         console.log('🟩 Iniciando o checkpoint da Nippokar...');
         await checkpointZabbix();
-        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-        // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
+        console.log('🟩 Checkpoint concluído. Reiniciando o alerta...');
+
+        // Reinicia o processo usando PM2
+        exec('pm2 restart alert_UP', (error, stdout, stderr) => {
+            if (error) {
+                console.error(`Erro ao reiniciar com pm2: ${error.message}`);
+                return;
+            }
+            if (stderr) {
+                console.error(`stderr: ${stderr}`);
+                return;
+            }
+            console.log(`stdout: ${stdout}`);
+        });
+
+        // Aguarda alguns segundos antes de encerrar o cliente
         setTimeout(async () => {
             await client.destroy();
             process.exit(0);

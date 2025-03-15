@@ -8,6 +8,7 @@ const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
+const { execSync } = require('child_process');
 
 /**
  * Configurações do Zabbix
@@ -155,10 +156,30 @@ client.on('qr', (qr) => {
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
+    console.log(`Pausando alertas enquanto o checkpoint é realizado...`);
+    execSync('pm2 stop alert_UP');
+    execSync('pm2 stop alert_Nippo');
+    
     setTimeout(async () => {
         console.log('🟩 Iniciando o checkpoint da UP Brasil...');
         await checkpointZabbix();
+        console.log('🟩 Checkpoint concluído. Iniciando pm2...');
+
+        // Executa o comando pm2 start após o checkpoint
+        exec('pm2 start checkpoint_Libbs', (error, stdout, stderr) => {
+            if (error) {
+                console.error(`Erro ao executar pm2: ${error.message}`);
+                return;
+            }
+            if (stderr) {
+                console.error(`stderr: ${stderr}`);
+                return;
+            }
+            console.log(`stdout: ${stdout}`);
+        });
+
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
+
         // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
         setTimeout(async () => {
             await client.destroy();
