@@ -208,7 +208,7 @@ client.on('ready', async () => {
 
         console.log('🟩 Checkpoint da LIBBS concluído. Iniciando pm2...');
 
-        exec('pm2 start checkpoint_Nippo', (error, stdout, stderr) => {
+        exec('pm2 restart alert_UP', (error, stdout, stderr) => {
             if (error) {
                 console.error(`Erro ao executar pm2: ${error.message}`);
                 return;
