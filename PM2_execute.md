@@ -13,19 +13,21 @@ chmod +x gerenciador.sh
 
 ## Agora inicie o pm2 com a seguinte sequencia 
 
-1. Rodar o gerenciador que garante a ordem dos scripts:
 
-pm2 start gerenciador.sh --name gerenciador_de_processos
+1. Rodar os processos do ecosystem.config.js para gerenciar os scripts do PM2:
 
-2. Rodar os processos do ecosystem.config.js para gerenciar os scripts do PM2:
+pm2 start ecosystem.config.js --no-daemon
 
-pm2 start ecosystem.config.js
-
-3. Verificar se tudo está rodando corretamente com:
+2. Verificar se tudo está rodando corretamente com:
 
 pm2 list
 
-4. Salvar para manter os processos ativos mesmo após reiniciar o sistema:
+3. Salvar para manter os processos ativos mesmo após reiniciar o sistema:
 
 pm2 save
 pm2 startup
+
+4. Se for parar, faça isso.
+
+pm2 stop all
+pm2 delete all
