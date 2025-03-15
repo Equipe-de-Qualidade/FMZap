@@ -257,12 +257,21 @@ async function processAlerts() {
 
     saveCache(Array.from(cacheSet));
 
-    console.log('🟨 Iniciando o checkalert_UP.');
-    execSync('pm2 start ../Checkpoint_Nippokar/checkalert_Nippokar.cjs');
-    console.log('✅ checkalert_UP iniciado com sucesso.');
 
-    console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
-    setTimeout(() => process.exit(), 3000);
+    console.log("🟨 Processamento de alertas concluído. Encerrando execução.");
+
+    // Aguarda 3 segundos antes de iniciar o próximo script
+    setTimeout(() => {
+        console.log("🟨 Iniciando o checkalert_UP.");
+        try {
+            execSync("pm2 start ../Checkpoint_UP_E_LIBBS/checkalert_UP.cjs", { stdio: "inherit" });
+            console.log("✅ checkalert_UP iniciado com sucesso.");
+        } catch (error) {
+            console.error("❌ Erro ao iniciar checkalert_UP:", error);
+        }
+    
+        process.exit(0);
+    }, 3000);
 }
 
 client.on('ready', async () => {
