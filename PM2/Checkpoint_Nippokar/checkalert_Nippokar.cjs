@@ -8,6 +8,7 @@ const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
+const { execSync } = require('child_process');
 
 /**
  * Configurações do Zabbix
@@ -256,11 +257,18 @@ async function processAlerts() {
 
     saveCache(Array.from(cacheSet));
 
+    console.log('🟨 Iniciando o checkalert_UP.');
+    execSync('pm2 start ../Checkpoint_Nippokar/checkalert_Nippokar.cjs');
+    console.log('✅ checkalert_UP iniciado com sucesso.');
+
     console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
     setTimeout(() => process.exit(), 3000);
 }
 
 client.on('ready', async () => {
+    console.log('🟥 Parando o checkalert_Up');
+    execSync('pm2 stop ../Checkpoint_UP_E_LIBBS/checkalert_UP.cjs');
+    console.log('✅checkpoint_UP parado com sucesso');
     console.log('⭐ Cliente autenticado com sucesso!');
     await processAlerts();
 });

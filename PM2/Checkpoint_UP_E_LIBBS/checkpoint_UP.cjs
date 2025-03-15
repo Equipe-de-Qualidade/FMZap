@@ -8,6 +8,7 @@ const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
+const { exec, execSync } = require('child_process');
 
 /**
  * Configurações do Zabbix
@@ -153,12 +154,20 @@ client.on('qr', (qr) => {
 });
 
 client.on('ready', async () => {
+    console.log(`Parando todos os alertas enquanto os checkpoints estão em execução...`);
+    execSync('pm2 stop ../Checkpoint_Nippokar/checkalert_Nippokar.cjs');
+    execSync('pm2 stop ../Checkpoint_UP_E_LIBBS/checkalert_UP.cjs');
+    console.log(`Todos os alertas estão em pausa.`);
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
     setTimeout(async () => {
         console.log('🟩 Iniciando o checkpoint da UP Brasil...');
         await checkpointZabbix();
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
+    
+        console.log('Iniciando próximo checkpoint...');
+        execSync('pm2 start checkpoint_LIBBS.cjs');
+        console.log('✅ Próximo checkpoint iniciado.');
         // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
         setTimeout(async () => {
             await client.destroy();
