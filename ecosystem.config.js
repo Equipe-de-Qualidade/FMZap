@@ -16,7 +16,7 @@ module.exports = {
         {
             name: "alert_Nippo", // Nome do processo
             script: "PM2/Checkpoint_Nippokar/checkalert_Nippokar.cjs", // Script que será executado
-            cron_restart: "4-58/5 * * * *", // Executa a cada 5 minutos
+            cron_restart: "5-57/2 * * * *", // Executa a cada 2 minutos
             interpreter: "node", // Define o interpretador
             autorestart: false, // Não reinicia automaticamente
             watch: false, // Não monitora alterações no script
