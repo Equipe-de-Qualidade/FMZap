@@ -1,4 +1,5 @@
-const { execSync, spawn } = require ("child_process");
+const pm2Path = 'C:\\Users\\socma\\AppData\\Roaming\\npm\\pm2'; 
+const process = spawn(pm2Path, ["restart", processName], { stdio: "inherit" });
 const { resolve } = require("path");
 
 const alert_time = [
