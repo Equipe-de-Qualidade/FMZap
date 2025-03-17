@@ -198,7 +198,7 @@ async function viewAlertsDashboard() {
  * Função para enviar alerta individual
  */
 async function sendAlertMessage(chatId, alert) {
-    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Início:* ${alert.startTime}\n*Duração:* ${alert.durationStr}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
+    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Preparando para enviar alerta:', message);
     enqueueMessage({ chatId, message });
 }
