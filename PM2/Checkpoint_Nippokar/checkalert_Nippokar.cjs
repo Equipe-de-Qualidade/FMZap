@@ -178,7 +178,7 @@ async function extractAlerts(page) {
                     severity: cells[2]?.innerText.trim() || '',
                     host: cells[4]?.innerText.trim() || '',
                     problem: cells[5]?.innerText.trim() || '',
-                    durationStr: cells[7]?.innerText.trim() || ''
+                    durationStr: cells[9]?.innerText.trim() || ''
                 };
             })
             .filter(alert => alert !== null);
