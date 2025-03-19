@@ -176,9 +176,9 @@ async function extractAlerts(page) {
                 return {
                     startTime: cells[0]?.innerText.trim() || '',
                     severity: cells[2]?.innerText.trim() || '',
-                    host: cells[6]?.innerText.trim() || '',
-                    problem: cells[7]?.innerText.trim() || '',
-                    durationStr: cells[8]?.innerText.trim() || ''
+                    host: cells[5]?.innerText.trim() || '',
+                    problem: cells[6]?.innerText.trim() || '',
+                    durationStr: cells[7]?.innerText.trim() || ''
                 };
             })
             .filter(alert => alert !== null);
