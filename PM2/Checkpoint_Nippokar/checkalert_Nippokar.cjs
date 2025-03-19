@@ -177,7 +177,7 @@ async function extractAlerts(page) {
                     startTime: cells[0]?.innerText.trim() || '',
                     severity: cells[2]?.innerText.trim() || '',
                     host: cells[4]?.innerText.trim() || '',
-                    problem: cells[6]?.innerText.trim() || '',
+                    problem: cells[5]?.innerText.trim() || '',
                     durationStr: cells[8]?.innerText.trim() || ''
                 };
             })
