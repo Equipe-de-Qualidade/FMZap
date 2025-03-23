@@ -161,6 +161,7 @@ function parseDurationToMinutes(durationStr) {
  * Tenta extrair: host, problem, startTime, durationStr e severity.
  */
 async function extractAlerts(page) {
+    console.log("Extraindo alertas de:", await page.url());
     await page.reload({ waitUntil: "networkidle2" });
     await page.waitForSelector('.list-table tbody tr td', { timeout: 10000 });
     await page.waitForFunction(() => 
