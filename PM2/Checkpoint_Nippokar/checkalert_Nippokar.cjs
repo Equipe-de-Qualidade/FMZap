@@ -161,29 +161,24 @@ function parseDurationToMinutes(durationStr) {
  * Tenta extrair: host, problem, startTime, durationStr e severity.
  */
 async function extractAlerts(page) {
-    console.log("Extraindo alertas de:", await page.url());
-    await page.reload({ waitUntil: "networkidle2" });
-    await page.waitForSelector('.list-table tbody tr td', { timeout: 10000 });
-    await page.waitForFunction(() => 
-        document.querySelector('.list-table tbody tr td')?.innerText.trim() !== ''
-    , { timeout: 10000 });
+    await page.waitForSelector('.list-table', { timeout: 10000 });
+    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra para garantir o carregamento dos dados
 
     const alerts = await page.evaluate(() => {
-        return Array.from(document.querySelectorAll('.list-table tbody tr'))
-            .map(row => {
-                const cells = row.querySelectorAll('td');
-                if (cells.length < 9) return null; 
-                return {
-                    startTime: cells[0]?.innerText.trim() || '',
-                    severity: cells[2]?.innerText.trim() || '',
-                    host: cells[4]?.innerText.trim() || '',
-                    problem: cells[5]?.innerText.trim() || '',
-                    durationStr: cells[9]?.innerText.trim() || ''
-                };
-            })
-            .filter(alert => alert !== null);
+        const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
+        const alertData = [];
+        rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length < 9) return;
+            const startTime = cells[0].innerText.trim();
+            const severity = cells[2].innerText.trim();
+            const host = cells[4].innerText.trim();
+            const problem = cells[5].innerText.trim();
+            const durationStr = cells[9].innerText.trim();
+            alertData.push({ host, problem, severity, startTime, durationStr });
+        });
+        return alertData;
     });
-    console.log("Alertas extraídos:", alerts);
     return alerts;
 }
 
@@ -241,7 +236,7 @@ async function processAlerts() {
         }
 
         const durationMinutes = parseDurationToMinutes(alert.durationStr);
-        if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) {
+        if (durationMinutes >= MIN_DURATION || durationMinutes < MAX_DURATION) {
             continue;
         }
 
