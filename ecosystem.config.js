@@ -28,7 +28,7 @@ module.exports = {
         {
             name: "checkpoint_UP", // Nome do processo
             script: "PM2/Checkpoint_UP_E_LIBBS/checkpoint_UP.cjs", // Script que será executado
-            cron_restart: "0 0,2,4,6,8,10,12,14,16,18,20,22 * * *", // Executa nos horários pares 
+            cron_restart: "59 1,3,5,7,9,11,13,15,17,19,21 * * *", // Executa nos horários pares 
             interpreter: "node", // Define o interpretador
             autorestart: false, // Não reinicia automaticamente
             watch: false, // Não monitora alterações no script
@@ -40,7 +40,7 @@ module.exports = {
         {
             name: "checkpoint_Nippo", // Nome do processo
             script: "PM2/Checkpoint_Nippokar/checkpoint_Nippokar.cjs", // Script que será executado
-            cron_restart: "2 2,6,10,14,18,22 * * *", // Executa nos horários predefinidos
+            cron_restart: "3 2,6,10,14,18,22 * * *", // Executa nos horários predefinidos
             interpreter: "node", // Define o interpretador
             autorestart: false, // Não reinicia automaticamente
             watch: false, // Não monitora alterações no script
