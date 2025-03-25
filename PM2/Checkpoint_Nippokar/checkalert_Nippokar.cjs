@@ -3,7 +3,7 @@
  */
 require('module').globalPaths.push('../../node_modules');
 const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth } = require('whatsapp-web.js');
+const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
@@ -20,7 +20,7 @@ const PASSWORD = "Core2023";
 /**
  * Configurações do WhatsApp
  */
-const chatId = '120363395485533355@g.us';
+const chatId = '120363395485533355@g.us'; // Grupo do cliente para envio de alertas
 const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em caso de massiva
 
 /**
@@ -111,6 +111,7 @@ client.on('qr', (qr) => {
 
 /**
  * Função para envio de mensagens
+ * (Adapte esta função conforme sua lógica de fila ou envio)
  */
 function enqueueMessage({ chatId, message }) {
     client.sendMessage(chatId, message)
@@ -159,16 +160,20 @@ function parseDurationToMinutes(durationStr) {
 /**
  * Função para extrair alertas de uma página do Zabbix.
  * Tenta extrair: host, problem, startTime, durationStr e severity.
+ * Ajuste os seletores conforme a estrutura real do DOM.
  */
 async function extractAlerts(page) {
+    // Aguarda o carregamento da tabela de alertas
     await page.waitForSelector('.list-table', { timeout: 10000 });
-    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra para garantir o carregamento dos dados
+    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra para garantir que os dados estejam carregados
 
+    // Extrai os alertas a partir das linhas da tabela
     const alerts = await page.evaluate(() => {
         const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
         const alertData = [];
         rows.forEach(row => {
             const cells = row.querySelectorAll('td');
+            // Se não houver colunas suficientes, ignora a linha
             if (cells.length < 9) return;
             const startTime = cells[0].innerText.trim();
             const severity = cells[2].innerText.trim();
@@ -182,15 +187,17 @@ async function extractAlerts(page) {
     return alerts;
 }
 
+
 /**
- * Função para extrair alertas do dashboard único do Zabbix.
+ * Funções para extrair alertas por tipo
  */
 async function viewAlertsDashboard() {
-    console.log('🟡 Verificando alertas do Dashboard...');
+    console.log('🟡 Verificando alertas Gerais...');
     const { browser, page } = await loginZabbix();
-    await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
+    await page.goto(URL_Gerais, { waitUntil: 'networkidle0' });
     const alerts = await extractAlerts(page);
     await browser.close();
+    // Retorna todos os alertas, sem filtrar por severidade
     return alerts;
 }
 
@@ -198,7 +205,7 @@ async function viewAlertsDashboard() {
  * Função para enviar alerta individual
  */
 async function sendAlertMessage(chatId, alert) {
-    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
+    const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Preparando para enviar alerta:', message);
     enqueueMessage({ chatId, message });
 }
@@ -216,26 +223,31 @@ async function sendMassiveMessage(controleNumber, count) {
  * Função principal para processamento dos alertas
  */
 async function processAlerts() {
+    // Carrega o cache de alertas já enviados
     let cache = loadCache();
-    let cacheSet = new Set(cache);
+    let cacheSet = new Set(cache); // Chaves únicas já enviadas
 
-    // Extrai os alertas do único dashboard
+    // Extrai alertas de todas as fontes
     const alerts = await viewAlertsDashboard();
 
+    // Log de resumo para cada dashboard
     console.log(`🟦 Total de alertas obtidos: ${alerts.length}`);
 
-    // Filtra alertas novos, verificando se não estão no cache e aplicando os filtros
+    // Filtra alertas novos, verificando se não estão no cache e aplicando os filtros de severidade e duração
     let newAlerts = [];
     for (let alert of alerts) {
         const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-        if (cacheSet.has(uniqueKey)) continue;
+        if (cacheSet.has(uniqueKey)) continue; // Já foi enviado
 
+        // Filtra alertas com severidade "Information"
         if (alert.severity.trim() === "Information") {
             cacheSet.add(uniqueKey);
             continue;
         }
 
+        // Converte a duração do alerta para minutos
         const durationMinutes = parseDurationToMinutes(alert.durationStr);
+        // Verifica se a duração está entre os limites desejados
         if (durationMinutes >= MIN_DURATION || durationMinutes < MAX_DURATION) {
             continue;
         }
@@ -245,15 +257,18 @@ async function processAlerts() {
 
     console.log(`🟢 Total de alertas novos elegíveis: ${newAlerts.length}`);
 
+    // Se houver mais de 10 alertas novos, envia uma mensagem massiva
     if (newAlerts.length > 10) {
         await sendMassiveMessage(controleNumber, newAlerts.length);
     } else {
+        // Envia alerta individualmente para cada novo alerta
         for (let alert of newAlerts) {
             await sendAlertMessage(chatId, alert);
             cacheSet.add(alert.uniqueKey);
         }
     }
 
+    // Atualiza o cache com as chaves já processadas
     saveCache(Array.from(cacheSet));
 
     console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
