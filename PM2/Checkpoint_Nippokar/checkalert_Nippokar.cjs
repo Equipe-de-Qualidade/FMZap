@@ -189,15 +189,14 @@ async function extractAlerts(page) {
 
 
 /**
- * Funções para extrair alertas por tipo
+ * Função para extrair alertas do dashboard único do Zabbix.
  */
 async function viewAlertsDashboard() {
-    console.log('🟡 Verificando alertas...');
+    console.log('🟡 Verificando alertas do Dashboard...');
     const { browser, page } = await loginZabbix();
     await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
     const alerts = await extractAlerts(page);
     await browser.close();
-    // Retorna todos os alertas, sem filtrar por severidade
     return alerts;
 }
 
