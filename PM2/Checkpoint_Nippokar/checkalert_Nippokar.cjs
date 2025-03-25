@@ -247,7 +247,7 @@ async function processAlerts() {
         // Converte a duração do alerta para minutos
         const durationMinutes = parseDurationToMinutes(alert.durationStr);
         // Verifica se a duração está entre os limites desejados
-        if (durationMinutes < MIN_DURATION || durationMinutes > MAX_DURATION) {
+        if (!(durationMinutes >= MIN_DURATION && durationMinutes <= MAX_DURATION)) {
             continue;
         }
 
