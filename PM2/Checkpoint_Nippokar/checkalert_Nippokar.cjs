@@ -219,6 +219,27 @@ async function sendMassiveMessage(controleNumber, count) {
 }
 
 /**
+ * Função para limpar o cache, removendo os alertas que já normalizaram
+ */
+function cleanCache(currentAlerts, cacheSet) {
+    const currentKeys = new Set();
+    
+    //Gerados de chaves únicas dos alertas em atividade
+    currentAlerts.forEach(alert => {
+        const key = `${alert.host}|${alert.problem}|${alert.startTime}`;
+        currentKeys.add(key);
+    });
+
+    //Comparador de chaves em atividade e normalizadas
+    const validCache = new Set();
+    cacheSet.forEach(key => {
+        if (currentKeys.has(key))validCache.add(key);
+    });
+
+    return validCache;
+}
+
+/**
  * Função principal para processamento dos alertas
  */
 async function processAlerts() {
@@ -259,14 +280,17 @@ async function processAlerts() {
     // Se houver mais de 10 alertas novos, envia uma mensagem massiva
     if (newAlerts.length > 10) {
         await sendMassiveMessage(controleNumber, newAlerts.length);
+        // Adiciona TODOS ao cache
+        newAlerts.forEach(alert => cacheSet.add(alert.uniqueKey)); 
     } else {
-        // Envia alerta individualmente para cada novo alerta
         for (let alert of newAlerts) {
             await sendAlertMessage(chatId, alert);
             cacheSet.add(alert.uniqueKey);
         }
     }
 
+    //Limpando o cache
+    cacheSet = cleanCache(alerts,cacheSet);
     // Atualiza o cache com as chaves já processadas
     saveCache(Array.from(cacheSet));
 
