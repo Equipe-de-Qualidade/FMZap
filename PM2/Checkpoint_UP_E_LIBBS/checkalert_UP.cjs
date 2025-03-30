@@ -217,7 +217,7 @@ async function viewAlertsFirewall() {
  */
 async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
-    console.log('🟡 Preparando para enviar alerta:', message);
+    console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
 }
 
@@ -249,7 +249,7 @@ async function processAlerts() {
         { name: "Firewall", alerts: firewall }
     ];
 
-    // Aqui, na filtragem de alertas elegíveis para o resumo, também descartamos os que já estão no cache.
+    // Atualização da mensagem de resumo dos alertas
     dashboards.forEach(d => {
         const totalAlerts = d.alerts.length;
         const eligibleAlerts = d.alerts.filter(alert => {
@@ -262,7 +262,7 @@ async function processAlerts() {
             if (cacheSet.has(uniqueKey)) return false;
             return true;
         });
-        console.log(`🔵 Total de alertas elegíveis no ${d.name}: ${eligibleAlerts.length} | Total de alertas (incluindo não elegíveis): ${totalAlerts}`);
+        console.log(`🔵 Alertas novos elegíveis em ${d.name}: ${eligibleAlerts.length} (Total de alertas: ${totalAlerts})`);
     });
 
     // Consolida todos os alertas
