@@ -14,8 +14,8 @@ const path = require('path');
  */
 const ZABBIX_LOGIN_URL = "http://192.168.126.132/zabbix/index.php";
 const URL_Gerais = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.view&page=1&filter_show=1&filter_groupids%5B%5D=83&filter_groupids%5B%5D=82&filter_groupids%5B%5D=87&filter_groupids%5B%5D=5&filter_groupids%5B%5D=56&filter_groupids%5B%5D=58&filter_groupids%5B%5D=57&filter_groupids%5B%5D=7&filter_groupids%5B%5D=59&filter_groupids%5B%5D=81&filter_groupids%5B%5D=60&filter_groupids%5B%5D=62&filter_groupids%5B%5D=79&filter_groupids%5B%5D=80&filter_groupids%5B%5D=78&filter_groupids%5B%5D=61&filter_groupids%5B%5D=64&filter_groupids%5B%5D=76&filter_groupids%5B%5D=75&filter_groupids%5B%5D=90&filter_groupids%5B%5D=94&filter_groupids%5B%5D=93&filter_groupids%5B%5D=89&filter_groupids%5B%5D=84&filter_groupids%5B%5D=15&filter_groupids%5B%5D=39&filter_groupids%5B%5D=40&filter_groupids%5B%5D=30&filter_groupids%5B%5D=112&filter_groupids%5B%5D=17&filter_groupids%5B%5D=41&filter_groupids%5B%5D=96&filter_groupids%5B%5D=42&filter_groupids%5B%5D=24&filter_groupids%5B%5D=33&filter_groupids%5B%5D=44&filter_groupids%5B%5D=35&filter_groupids%5B%5D=25&filter_groupids%5B%5D=113&filter_groupids%5B%5D=45&filter_groupids%5B%5D=37&filter_groupids%5B%5D=36&filter_groupids%5B%5D=26&filter_groupids%5B%5D=27&filter_groupids%5B%5D=28&filter_groupids%5B%5D=111&filter_groupids%5B%5D=98&filter_groupids%5B%5D=103&filter_groupids%5B%5D=99&filter_groupids%5B%5D=102&filter_groupids%5B%5D=104&filter_groupids%5B%5D=4&filter_application=&filter_name=&filter_severity=2&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1';
-const URL_ControlM = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.view&page=1&filter_show=1&filter_hostids%5B%5D=10409&filter_application=&filter_name=&filter_severity=0&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1';
-const URL_Firewall = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.view&page=1&filter_show=1&filter_hostids%5B%5D=10324&filter_application=&filter_name=&filter_severity=0&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1';
+const URL_ControlM = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.view&page=1&filter_show=1&filter_hostids%5B%5D=10409&filter_application=&filter_name=&filter_severity=2&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1';
+const URL_Firewall = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.view&page=1&filter_show=1&filter_hostids%5B%5D=10324&filter_application=&filter_name=&filter_severity=2&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1';
 const USERNAME = "altsecadmin";
 const PASSWORD = "Core@2024";
 
@@ -113,7 +113,6 @@ client.on('qr', (qr) => {
 
 /**
  * Função para envio de mensagens
- * (Adapte esta função conforme sua lógica de fila ou envio)
  */
 function enqueueMessage({ chatId, message }) {
     client.sendMessage(chatId, message)
@@ -161,21 +160,15 @@ function parseDurationToMinutes(durationStr) {
 
 /**
  * Função para extrair alertas de uma página do Zabbix.
- * Tenta extrair: host, problem, startTime, durationStr e severity.
- * Ajuste os seletores conforme a estrutura real do DOM.
  */
 async function extractAlerts(page) {
-    // Aguarda o carregamento da tabela de alertas
     await page.waitForSelector('.list-table', { timeout: 10000 });
-    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra para garantir que os dados estejam carregados
-
-    // Extrai os alertas a partir das linhas da tabela
+    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra
     const alerts = await page.evaluate(() => {
         const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
         const alertData = [];
         rows.forEach(row => {
             const cells = row.querySelectorAll('td');
-            // Se não houver colunas suficientes, ignora a linha
             if (cells.length < 9) return;
             const startTime = cells[0].innerText.trim();
             const severity = cells[2].innerText.trim();
@@ -189,7 +182,6 @@ async function extractAlerts(page) {
     return alerts;
 }
 
-
 /**
  * Funções para extrair alertas por tipo
  */
@@ -199,7 +191,6 @@ async function viewAlertsGerais() {
     await page.goto(URL_Gerais, { waitUntil: 'networkidle0' });
     const alerts = await extractAlerts(page);
     await browser.close();
-    // Retorna todos os alertas, sem filtrar por severidade
     return alerts;
 }
 
@@ -243,31 +234,33 @@ async function sendMassiveMessage(controleNumber, count) {
  * Função principal para processamento dos alertas
  */
 async function processAlerts() {
-    // Carrega o cache de alertas já enviados
     let cache = loadCache();
-    let cacheSet = new Set(cache); // Chaves únicas já enviadas
+    let cacheSet = new Set(cache);
 
     // Extrai alertas de todas as fontes
     const gerais = await viewAlertsGerais();
     const controlM = await viewAlertsControlM();
     const firewall = await viewAlertsFirewall();
 
-    // Log de resumo para cada dashboard
     console.log("🟦 Resumo dos alertas por dashboard:");
     const dashboards = [
         { name: "Alertas Gerais", alerts: gerais },
         { name: "ControlM", alerts: controlM },
         { name: "Firewall", alerts: firewall }
     ];
+
+    // Aqui, na filtragem de alertas elegíveis para o resumo, também descartamos os que já estão no cache.
     dashboards.forEach(d => {
         const totalAlerts = d.alerts.length;
-        // Define os alertas elegíveis conforme os filtros:
-        // - Exclui alertas com severidade "Information"
-        // - Exige que a duração esteja entre MIN_DURATION e MAX_DURATION
         const eligibleAlerts = d.alerts.filter(alert => {
             if (alert.severity.trim() === "Information") return false;
             const durationMinutes = parseDurationToMinutes(alert.durationStr);
-            return (durationMinutes > MIN_DURATION && durationMinutes <= MAX_DURATION);
+            if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) return false;
+            // Cria chave única para cada alerta
+            const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
+            // Se alerta já foi enviado, não é elegível
+            if (cacheSet.has(uniqueKey)) return false;
+            return true;
         });
         console.log(`🔵 Total de alertas elegíveis no ${d.name}: ${eligibleAlerts.length} | Total de alertas (incluindo não elegíveis): ${totalAlerts}`);
     });
@@ -275,42 +268,33 @@ async function processAlerts() {
     // Consolida todos os alertas
     const allAlerts = [...gerais, ...controlM, ...firewall];
 
-    // Filtra alertas novos, verificando se não estão no cache e aplicando os filtros de severidade e duração
+    // Filtra alertas novos (que ainda não estão no cache) e que passam pelos filtros de severidade e duração
     let newAlerts = [];
     for (let alert of allAlerts) {
         const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-        if (cacheSet.has(uniqueKey)) continue; // Já foi enviado
-
-        // Filtra alertas com severidade "Information"
+        if (cacheSet.has(uniqueKey)) continue;
         if (alert.severity.trim() === "Information") {
             cacheSet.add(uniqueKey);
             continue;
         }
-
-        // Converte a duração do alerta para minutos
         const durationMinutes = parseDurationToMinutes(alert.durationStr);
-        // Verifica se a duração está entre os limites desejados
         if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) {
             continue;
         }
-
         newAlerts.push({ ...alert, uniqueKey });
     }
 
     console.log(`🟢 Total de alertas novos elegíveis: ${newAlerts.length}`);
 
-    // Se houver mais de 10 alertas novos, envia uma mensagem massiva
     if (newAlerts.length > 10) {
         await sendMassiveMessage(controleNumber, newAlerts.length);
     } else {
-        // Envia alerta individualmente para cada novo alerta
         for (let alert of newAlerts) {
             await sendAlertMessage(chatId, alert);
             cacheSet.add(alert.uniqueKey);
         }
     }
 
-    // Atualiza o cache com as chaves já processadas
     saveCache(Array.from(cacheSet));
 
     console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
