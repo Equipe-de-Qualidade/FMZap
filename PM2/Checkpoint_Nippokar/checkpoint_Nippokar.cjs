@@ -122,7 +122,7 @@ async function checkpointZabbix() {
         // Acessa o dashboard onde a tabela de alertas está presente
         await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
         await page.evaluate(() => {
-            document.body.style.zoom = "110%";
+            document.body.style.zoom = "130%";
         });
 
         // Extrai os alertas utilizando a estrutura da tabela
