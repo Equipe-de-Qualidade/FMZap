@@ -164,7 +164,7 @@ function parseDurationToMinutes(durationStr) {
  *   - severity: cells[2]
  *   - host: cells[4]
  *   - problem: cells[5]
- *   - durationStr: cells[9]
+ *   - durationStr: cells[6]
  */
 async function extractAlerts(page) {
     await page.waitForSelector('.list-table', { timeout: 10000 });
@@ -257,10 +257,33 @@ async function processAlerts() {
 
     console.log(`🟢 Alertas novos elegíveis: ${newAlerts.length} (Total de alertas: ${totalAlerts})`);
 
-    if (newAlerts.length > 10) {
-        await sendMassiveMessage(controleNumber, newAlerts.length);
+    // Agrupamento para detectar duplicatas: se dois ou mais alertas possuírem a mesma chave (host, problema e horário)
+    const uniqueAlertsMap = {};
+    let duplicateDetected = false;
+
+    newAlerts.forEach(alert => {
+        const key = alert.uniqueKey;
+        if (uniqueAlertsMap[key]) {
+            uniqueAlertsMap[key].duplicateCount = (uniqueAlertsMap[key].duplicateCount || 1) + 1;
+            duplicateDetected = true;
+            console.warn(`Aviso: Duplicidade de alerta detectada para ${key}`);
+        } else {
+            uniqueAlertsMap[key] = alert;
+        }
+    });
+
+    // Envia aviso para o grupo interno se houver duplicidade
+    if (duplicateDetected) {
+        const message = "⚠ Detectado duplicidade dos alertas, realizado o envio singular. Verifique se houve algum problema";
+        enqueueMessage({ chatId: controleNumber, message });
+    }
+
+    const dedupedNewAlerts = Object.values(uniqueAlertsMap);
+
+    if (dedupedNewAlerts.length > 10) {
+        await sendMassiveMessage(controleNumber, dedupedNewAlerts.length);
     } else {
-        for (let alert of newAlerts) {
+        for (let alert of dedupedNewAlerts) {
             await sendAlertMessage(chatId, alert);
             cacheSet.add(alert.uniqueKey);
         }
