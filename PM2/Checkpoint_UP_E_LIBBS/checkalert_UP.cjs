@@ -249,16 +249,13 @@ async function processAlerts() {
         { name: "Firewall", alerts: firewall }
     ];
 
-    // Atualização da mensagem de resumo dos alertas
     dashboards.forEach(d => {
         const totalAlerts = d.alerts.length;
         const eligibleAlerts = d.alerts.filter(alert => {
             if (alert.severity.trim() === "Information") return false;
             const durationMinutes = parseDurationToMinutes(alert.durationStr);
             if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) return false;
-            // Cria chave única para cada alerta
             const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-            // Se alerta já foi enviado, não é elegível
             if (cacheSet.has(uniqueKey)) return false;
             return true;
         });
@@ -278,18 +275,41 @@ async function processAlerts() {
             continue;
         }
         const durationMinutes = parseDurationToMinutes(alert.durationStr);
-        if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) {
-            continue;
-        }
+        if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) continue;
         newAlerts.push({ ...alert, uniqueKey });
     }
 
-    console.log(`🟢 Total de alertas novos elegíveis: ${newAlerts.length}`);
+    console.log(`🟢 Total de alertas novos elegíveis (antes de remover duplicatas): ${newAlerts.length}`);
 
-    if (newAlerts.length > 10) {
-        await sendMassiveMessage(controleNumber, newAlerts.length);
+    // Agrupamento para remover duplicatas: se dois ou mais alertas possuírem a mesma chave (host, problema e horário)
+    // registra-se a duplicidade e mantém apenas um alerta para envio.
+    const uniqueAlertsMap = {};
+    let duplicateDetected = false;
+
+    newAlerts.forEach(alert => {
+        const key = alert.uniqueKey;
+        if (uniqueAlertsMap[key]) {
+            uniqueAlertsMap[key].duplicateCount = (uniqueAlertsMap[key].duplicateCount || 1) + 1;
+            duplicateDetected = true;
+            console.warn(`Aviso: Duplicidade de alerta detectada para ${key}`);
+        } else {
+            uniqueAlertsMap[key] = alert;
+        }
+    });
+
+    // Envia aviso para o grupo interno caso tenha ocorrido duplicidade
+    if (duplicateDetected) {
+        const message = "⚠ Detectado duplicidade dos alertas, realizado o envio singular. Verifique se houve algum problema";
+        enqueueMessage({ chatId: controleNumber, message });
+    }
+
+    const dedupedNewAlerts = Object.values(uniqueAlertsMap);
+    console.log(`🟢 Total de alertas novos elegíveis (após remoção de duplicatas): ${dedupedNewAlerts.length}`);
+
+    if (dedupedNewAlerts.length > 10) {
+        await sendMassiveMessage(controleNumber, dedupedNewAlerts.length);
     } else {
-        for (let alert of newAlerts) {
+        for (let alert of dedupedNewAlerts) {
             await sendAlertMessage(chatId, alert);
             cacheSet.add(alert.uniqueKey);
         }
