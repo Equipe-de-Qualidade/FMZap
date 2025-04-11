@@ -139,6 +139,9 @@ async function loginZabbix() {
         return { browser, page };
     } catch (error) {
         console.error('❌ Erro ao conectar no site do Zabbix:', error);
+        // Envia mensagem de alerta para o grupo interno
+        const errorMsg = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
+        enqueueMessage({ chatId: controleNumber, message: errorMsg });
         process.exit(1);
     }
 }
