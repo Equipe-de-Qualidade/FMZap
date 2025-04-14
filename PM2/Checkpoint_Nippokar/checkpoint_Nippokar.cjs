@@ -2,23 +2,23 @@
  * APIs importadas para a execução do código
  */
 require('module').globalPaths.push('../../node_modules');
-const qrcode = require('qrcode-terminal');
+const qrcode       = require('qrcode-terminal');
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
-const os = require('os');
-const puppeteer = require('puppeteer');
-const fs = require('fs');
-const path = require('path');
+const os           = require('os');
+const puppeteer    = require('puppeteer');
+const fs           = require('fs');
+const path         = require('path');
 
 /**
  * Configurações do Zabbix
  */
-const ZABBIX_LOGIN_URL = "http://192.168.126.134/zabbix/index.php";
-const ZABBIX_DASHBOARD_URL = "http://192.168.126.134/zabbix/zabbix.php?show=3&name=&severities%5B4%5D=4&severities%5B5%5D=5&inventory%5B0%5D%5Bfield%5D=type&inventory%5B0%5D%5Bvalue%5D=&evaltype=0&tags%5B0%5D%5Btag%5D=&tags%5B0%5D%5Boperator%5D=0&tags%5B0%5D%5Bvalue%5D=&show_tags=3&tag_name_format=0&tag_priority=&show_opdata=0&show_suppressed=1&unacknowledged=1&filter_name=&filter_show_counter=0&filter_custom_time=0&sort=clock&sortorder=DESC&age_state=0&compact_view=0&show_timeline=0&details=0&highlight_row=0&action=problem.view&groupids%5B%5D=174&groupids%5B%5D=177&groupids%5B%5D=178";
-const USERNAME = "altsecadmin";
-const PASSWORD = "Core2023";
+const ZABBIX_LOGIN_URL     = "http://192.168.126.134/zabbix/index.php";
+const ZABBIX_DASHBOARD_URL = "http://192.168.126.134/zabbix/zabbix.php?show=3&…&groupids%5B%5D=178";
+const USERNAME             = "altsecadmin";
+const PASSWORD             = "Core2023";
 
 /**
- * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
+ * Detector de sistemas operacionais para identificar o caminho do Chrome
  */
 let browserGC;
 if (os.platform() === 'linux') {
@@ -26,15 +26,15 @@ if (os.platform() === 'linux') {
 } else if (os.platform() === 'win32') {
     browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 } else {
-    console.log('Sistema operacional não suportado.');
-    process.exit();
+    console.error('Sistema operacional não suportado.');
+    process.exit(1);
 }
 
 /**
  * Inicialização do Browser
  */
 async function startBrowser() {
-    return await puppeteer.launch({
+    return puppeteer.launch({
         headless: true,
         executablePath: browserGC,
         args: [
@@ -47,152 +47,126 @@ async function startBrowser() {
 }
 
 /**
- * Função para extrair os alertas utilizando a estrutura da tabela
- * Apenas considera as linhas que possuam pelo menos 9 células.
+ * Extrai alertas da tabela do Zabbix
  */
 async function extractAlerts(page) {
     await page.waitForSelector('.list-table', { timeout: 10000 });
-    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra para garantir o carregamento completo
+    await page.waitForTimeout(2000);
 
-    const alerts = await page.evaluate(() => {
-        const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
-        const alertData = [];
-        rows.forEach(row => {
-            const cells = row.querySelectorAll('td');
-            // Se não houver colunas suficientes, ignora a linha
-            if (cells.length < 9) return;
-            const startTime = cells[0].innerText.trim();
-            const severity = cells[2].innerText.trim();
-            const host = cells[5].innerText.trim();
-            const problem = cells[6].innerText.trim();
-            const durationStr = cells[7].innerText.trim();
-            alertData.push({ host, problem, severity, startTime, durationStr });
-        });
-        return alertData;
+    return page.evaluate(() => {
+        return Array.from(document.querySelectorAll('.list-table tbody tr'))
+            .map(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length < 9) return null;
+                return {
+                    startTime:  cells[0].innerText.trim(),
+                    severity:   cells[2].innerText.trim(),
+                    host:       cells[5].innerText.trim(),
+                    problem:    cells[6].innerText.trim(),
+                    durationStr:cells[7].innerText.trim()
+                };
+            })
+            .filter(a => a);
     });
-    return alerts;
 }
 
 /**
- * Função para enviar mensagem ao WhatsApp com mídia e legenda
+ * Envia mídia com legenda (uma única tentativa)
  */
-async function enviarMensagem(media, captionMessage, tentativas = 3) {
-    for (let i = 0; i < tentativas; i++) {
-        try {
-            await client.sendMessage(chatId, media, { caption: captionMessage });
-            console.log(`✅ Mensagem enviada para o grupo ${chatId} com a legenda: ${captionMessage}`);
-            return;
-        } catch (error) {
-            console.error(`⚠️ Tentativa ${i + 1} falhou:`, error);
-            await new Promise(resolve => setTimeout(resolve, 3000)); // aguarda 3 segundos antes de tentar novamente
-        }
+async function enviarMensagem(media, captionMessage) {
+    try {
+        await client.sendMessage(chatId, media, { caption: captionMessage });
+        console.log(`✅ Mensagem enviada para ${chatId}: ${captionMessage}`);
+    } catch (error) {
+        console.error('⚠️ Falha ao enviar mídia:', error);
     }
-    console.error("⚠️ Todas as tentativas de envio falharam.");
 }
 
 /**
- * Função para enviar mensagem de texto simples ao WhatsApp
+ * Envia texto simples (uma única tentativa)
  */
-async function enviarMensagemTexto(texto, tentativas = 3) {
-    for (let i = 0; i < tentativas; i++) {
-        try {
-            await client.sendMessage(chatId, texto);
-            console.log(`✅ Mensagem de texto enviada para o grupo ${chatId}: ${texto}`);
-            return;
-        } catch (error) {
-            console.error(`⚠️ Tentativa ${i + 1} falhou ao enviar mensagem de texto:`, error);
-            await new Promise(resolve => setTimeout(resolve, 3000));
-        }
+async function enviarMensagemTexto(texto) {
+    try {
+        await client.sendMessage(chatId, texto);
+        console.log(`✅ Texto enviado para ${chatId}: ${texto}`);
+    } catch (error) {
+        console.error('⚠️ Falha ao enviar texto:', error);
     }
-    console.error("⚠️ Todas as tentativas de envio de mensagem de texto falharam.");
 }
 
 /**
- * Função para realizar o checkpoint no Zabbix, extrair a contagem de alertas e enviar o print via WhatsApp
+ * Realiza checkpoint no Zabbix e envia screenshot + contagem de alertas
  */
 async function checkpointZabbix() {
     const browser = await startBrowser();
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1920, height: 1080 });
+    const page    = await browser.newPage();
+    await page.setViewport({ width:1920, height:1080 });
 
     try {
-        // Tenta acessar a página de login do Zabbix
-        const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
-        if (!response || !response.ok()) {
-            const errorMessage = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
-            console.error(errorMessage);
-            await enviarMensagemTexto(errorMessage);
-            await browser.close();
-            process.exit(1);
-        }
+        const resp = await page.goto(ZABBIX_LOGIN_URL, { waitUntil:'networkidle0' })
+            .catch(err => { throw new Error('Erro ao acessar Zabbix: ' + err.message); });
+        if (!resp.ok()) throw new Error('Resposta inválida do Zabbix');
 
         const loginTime = new Date().toLocaleTimeString('pt-br', {
-            timeZone: "America/Sao_Paulo",
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
+            timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit', hour12:false
         });
         await page.type('input[name="name"]', USERNAME);
         await page.type('input[name="password"]', PASSWORD);
         await Promise.all([
             page.click('#enter'),
-            page.waitForNavigation({ waitUntil: 'networkidle0' })
+            page.waitForNavigation({ waitUntil:'networkidle0' })
         ]);
-        console.log(`✅ Login bem-sucedido às ${loginTime}`);
+        console.log(`✅ Login Zabbix às ${loginTime}`);
 
-        // Acessa o dashboard onde a tabela de alertas está presente
-        await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
-        await page.evaluate(() => {
-            document.body.style.zoom = "130%";
-        });
+        await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil:'networkidle0' });
+        await page.evaluate(() => { document.body.style.zoom = '130%'; });
 
-        // Extrai os alertas utilizando a estrutura da tabela
-        const alerts = await extractAlerts(page);
+        const alerts     = await extractAlerts(page);
         const alertCount = alerts.length;
-        console.log(`🔍 Total de alertas encontrados: ${alertCount}`);
+        console.log(`🔍 ${alertCount} alertas encontrados`);
 
-        // Salva o screenshot
-        const imgDir = path.join(__dirname, 'img');
-        if (!fs.existsSync(imgDir)) {
-            fs.mkdirSync(imgDir);
-        }
+        // salva screenshot
+        const imgDir        = path.join(__dirname, 'img');
+        if (!fs.existsSync(imgDir)) fs.mkdirSync(imgDir);
         const screenshotPath = path.join(imgDir, 'print_checkpoint.png');
         await page.screenshot({
             path: screenshotPath,
-            clip: { x: 0, y: 0, width: 1920, height: 1080 }
+            clip: { x:0, y:0, width:1920, height:1080 }
         });
         console.log(`✅ Print salvo em ${screenshotPath}`);
 
-        // Monta a mensagem com a contagem de alertas e o horário do checkpoint
-        const horaExecucao = new Date().toLocaleTimeString('pt-br', { hour: '2-digit', minute: '2-digit', hour12: false });
-        const captionMessage = `Checkpoint ${horaExecucao} - ${alertCount} alertas ativos aguardando resolução\n\nEquipe BOC`;
-        const media = MessageMedia.fromFilePath(screenshotPath);
-
-        // Envia a mensagem via WhatsApp
-        await enviarMensagem(media, captionMessage);
-
-        // Após envio da mensagem, apaga o arquivo de screenshot
-        fs.unlink(screenshotPath, (err) => {
-            if (err) {
-                console.error(`⚠️ Erro ao apagar o arquivo ${screenshotPath}:`, err);
-            } else {
-                console.log(`🗑️ Arquivo ${screenshotPath} apagado com sucesso.`);
-            }
+        const horaExec = new Date().toLocaleTimeString('pt-br', {
+            hour:'2-digit', minute:'2-digit', hour12:false
         });
+        const caption = `Checkpoint ${horaExec} - ${alertCount} alertas ativos aguardando resolução\n\nEquipe BOC`;
+        const media   = MessageMedia.fromFilePath(screenshotPath);
+
+        await enviarMensagem(media, caption);
+
+        fs.unlink(screenshotPath, err => {
+            if (err) console.error(`⚠️ Erro ao apagar ${screenshotPath}:`, err);
+            else      console.log(`🗑️ ${screenshotPath} apagado`);
+        });
+
     } catch (error) {
-        console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
+        console.error('⚠️ Erro no checkpoint Zabbix:', error);
+        const msg = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
+        await enviarMensagemTexto(msg);
     } finally {
         await browser.close();
-        console.log('🛑 Processo de print/checkpoint encerrado.');
+        console.log('🛑 Processo de checkpoint encerrado.');
     }
 }
 
+// ChatId do grupo
+const chatId = '120363395485533355@g.us';
+
 /**
- * Inicializando o cliente do WhatsApp Web
+ * Inicialização do cliente com persistência de sessão em ../../.wwebjs_auth
  */
 const client = new Client({
     authStrategy: new LocalAuth({
-        dataSession: 'wwebjs_auth/session'
+        dataPath: path.resolve(__dirname, '../../.wwebjs_auth')  // salva sessão em ../../.wwebjs_auth :contentReference[oaicite:0]{index=0}
     }),
     puppeteer: {
         headless: true,
@@ -206,32 +180,37 @@ const client = new Client({
     }
 });
 
-// ChatId do grupo ou contato (para grupos, geralmente termina com '@g.us')
-const chatId = '120363395485533355@g.us';
-
-client.on('qr', (qr) => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
+// QR Code para primeira autenticação
+client.on('qr', qr => {
+    console.log('🤳🏻 Escaneie o QR Code:');
     qrcode.generate(qr, { small: true });
 });
 
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    setTimeout(async () => {
-        console.log('🟩 Iniciando o checkpoint do Zabbix...');
-        await checkpointZabbix();
-        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-        // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
-        setTimeout(async () => {
-            await client.destroy();
-            process.exit(0);
-        }, 2000);
-    }, 5000);
+// Falha ao restaurar sessão
+client.on('auth_failure', msg => {
+    console.error('⚠️ Falha na restauração da sessão:', msg);
+    // Para forçar novo login, poderia-se apagar a pasta de sessão aqui
 });
 
-client.on('disconnected', (reason) => {
-    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
+// Reconecta automaticamente em caso de desconexão
+client.on('disconnected', reason => {
+    console.warn(`⚠️ Desconectado: ${reason}. Reinicializando...`);
     client.initialize();
 });
 
+// Ao ficar pronto, executa o checkpoint e encerra limpamente
+client.on('ready', async () => {
+    console.log('⭐ Cliente autenticado com sucesso!');
+    try {
+        await checkpointZabbix();
+    } catch (err) {
+        console.error('❌ Erro crítico:', err);
+    } finally {
+        // fecha o cliente sem apagar sessão em disco
+        await client.destroy();        // não apaga os arquivos de sessão :contentReference[oaicite:1]{index=1}
+        process.exit(0);
+    }
+});
+
+// Inicia o cliente
 client.initialize();

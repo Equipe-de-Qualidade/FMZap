@@ -47,20 +47,15 @@ async function startBrowser() {
 }
 
 /**
- * Função para enviar mensagem ao WhatsApp
+ * Função para enviar mensagem ao WhatsApp com mídia (uma única tentativa)
  */
-async function enviarMensagem(media, captionMessage, tentativas = 3) {
-    for (let i = 0; i < tentativas; i++) {
-        try {
-            await client.sendMessage(chatId, media, { caption: captionMessage });
-            console.log(`✅ Mensagem enviada para o grupo ${chatId} com a legenda: ${captionMessage}`);
-            return;
-        } catch (error) {
-            console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
-            await new Promise(resolve => setTimeout(resolve, 3000)); // Aguarda 3 segundos antes de tentar novamente
-        }
+async function enviarMensagem(media, captionMessage) {
+    try {
+        await client.sendMessage(chatId, media, { caption: captionMessage });
+        console.log(`✅ Mensagem enviada para o grupo ${chatId} com a legenda: ${captionMessage}`);
+    } catch (error) {
+        console.error("⚠️ Falha ao enviar mensagem:", error);
     }
-    console.error("⚠️ Todas as tentativas de envio falharam.");
 }
 
 /**
@@ -84,15 +79,11 @@ async function checkpointZabbix() {
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
-        // Tenta acessar a página de login do Zabbix
-        const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
-        // Se não houver resposta ou se a resposta não for "ok", envia mensagem de erro e encerra a execução
+        const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' })
+            .catch(err => { throw new Error("Erro ao acessar a página do Zabbix: " + err.message); });
+
         if (!response || !response.ok()) {
-            const errorMessage = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
-            console.error("❌ Erro ao conectar no site do Zabbix");
-            await enviarMensagemTexto(errorMessage);
-            await browser.close();
-            process.exit(1); // Encerra o script
+            throw new Error("Resposta inválida do servidor Zabbix.");
         }
 
         const dataAlerta = new Date().toLocaleTimeString('pt-br', {
@@ -110,15 +101,11 @@ async function checkpointZabbix() {
         console.log(`✅ Login bem-sucedido às ${dataAlerta}`);
 
         await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
-        await page.evaluate(() => {
-            document.body.style.zoom = "110%";
-        });
+        await page.evaluate(() => { document.body.style.zoom = "110%"; });
         await new Promise(resolve => setTimeout(resolve, 2000));
 
         const imgDir = path.join(__dirname, 'img');
-        if (!fs.existsSync(imgDir)) {
-            fs.mkdirSync(imgDir);
-        }
+        if (!fs.existsSync(imgDir)) fs.mkdirSync(imgDir);
         const screenshotPath = path.join(imgDir, 'print_checkpoint_up.png');
         await page.screenshot({
             path: screenshotPath,
@@ -130,10 +117,8 @@ async function checkpointZabbix() {
         const captionMessage = `Checkpoint ${horaExecucao} - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
         const media = MessageMedia.fromFilePath(screenshotPath);
 
-        // Envia a mensagem sem verificação extra, pois o cliente já está autenticado
         await enviarMensagem(media, captionMessage);
 
-        // Após o envio da mensagem, apaga o arquivo de imagem salvo
         try {
             fs.unlinkSync(screenshotPath);
             console.log(`✅ Arquivo de imagem ${screenshotPath} apagado com sucesso.`);
@@ -143,6 +128,8 @@ async function checkpointZabbix() {
 
     } catch (error) {
         console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
+        const errorMessage = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
+        await enviarMensagemTexto(errorMessage);
     } finally {
         await browser.close();
         console.log('🛑 Processo de print/checkpoint encerrado.');
@@ -150,11 +137,12 @@ async function checkpointZabbix() {
 }
 
 /**
- * Inicializando o cliente do WhatsApp Web
+ * Inicializando o cliente do WhatsApp Web com persistência de sessão
  */
 const client = new Client({
     authStrategy: new LocalAuth({
-        dataSession:'wwebjs_auth/session'
+        // Armazena sessão em ../../.wwebjs_auth
+        dataPath: path.resolve(__dirname, '../../.wwebjs_auth')
     }),
     puppeteer: {
         headless: true,
@@ -168,8 +156,7 @@ const client = new Client({
     }
 });
 
-// ChatId do grupo ou contato (certifique-se de que está correto)
-// Para grupos, o id geralmente termina com '@g.us'
+// ChatId do grupo ou contato
 const chatId = '120363395485533355@g.us';
 
 client.on('qr', (qr) => {
@@ -184,7 +171,6 @@ client.on('ready', async () => {
         console.log('🟩 Iniciando o checkpoint da UP Brasil...');
         await checkpointZabbix();
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-        // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
         setTimeout(async () => {
             await client.destroy();
             process.exit(0);
@@ -197,4 +183,5 @@ client.on('disconnected', (reason) => {
     client.initialize();
 });
 
+// Inicia o cliente
 client.initialize();
