@@ -74,7 +74,7 @@ async function extractAlerts(page) {
 }
 
 /**
- * Função para enviar mensagem ao WhatsApp com mídia e legenda
+ * Função para enviar mensagem ao WhatsApp
  */
 async function enviarMensagem(media, captionMessage, tentativas = 3) {
     for (let i = 0; i < tentativas; i++) {
@@ -91,23 +91,6 @@ async function enviarMensagem(media, captionMessage, tentativas = 3) {
 }
 
 /**
- * Função para enviar mensagem de texto simples ao WhatsApp
- */
-async function enviarMensagemTexto(texto, tentativas = 3) {
-    for (let i = 0; i < tentativas; i++) {
-        try {
-            await client.sendMessage(chatId, texto);
-            console.log(`✅ Mensagem de texto enviada para o grupo ${chatId}: ${texto}`);
-            return;
-        } catch (error) {
-            console.error(`⚠️ Tentativa ${i + 1} falhou ao enviar mensagem de texto:`, error);
-            await new Promise(resolve => setTimeout(resolve, 3000));
-        }
-    }
-    console.error("⚠️ Todas as tentativas de envio de mensagem de texto falharam.");
-}
-
-/**
  * Função para realizar o checkpoint no Zabbix, extrair a contagem de alertas e enviar o print via WhatsApp
  */
 async function checkpointZabbix() {
@@ -116,16 +99,12 @@ async function checkpointZabbix() {
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
-        // Tenta acessar a página de login do Zabbix
+        // Realiza o login no Zabbix
         const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
         if (!response || !response.ok()) {
-            const errorMessage = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
-            console.error(errorMessage);
-            await enviarMensagemTexto(errorMessage);
-            await browser.close();
-            process.exit(1);
+            console.error("❌ Erro ao conectar no site do Zabbix");
+            throw new Error("Erro ao conectar no site do Zabbix");
         }
-
         const loginTime = new Date().toLocaleTimeString('pt-br', {
             timeZone: "America/Sao_Paulo",
             hour: '2-digit',
@@ -170,15 +149,6 @@ async function checkpointZabbix() {
 
         // Envia a mensagem via WhatsApp
         await enviarMensagem(media, captionMessage);
-
-        // Após envio da mensagem, apaga o arquivo de screenshot
-        fs.unlink(screenshotPath, (err) => {
-            if (err) {
-                console.error(`⚠️ Erro ao apagar o arquivo ${screenshotPath}:`, err);
-            } else {
-                console.log(`🗑️ Arquivo ${screenshotPath} apagado com sucesso.`);
-            }
-        });
     } catch (error) {
         console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
     } finally {

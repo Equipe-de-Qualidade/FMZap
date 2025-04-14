@@ -64,18 +64,6 @@ async function enviarMensagem(media, captionMessage, tentativas = 3) {
 }
 
 /**
- * Função para enviar mensagem de erro (apenas texto) ao WhatsApp
- */
-async function enviarMensagemTexto(texto) {
-    try {
-        await client.sendMessage(chatId, texto);
-        console.log(`✅ Mensagem de erro enviada para o grupo ${chatId}: ${texto}`);
-    } catch (error) {
-        console.error("⚠️ Falha ao enviar mensagem de erro:", error);
-    }
-}
-
-/**
  * Função para realizar o checkpoint no Zabbix e enviar o print via WhatsApp
  */
 async function checkpointZabbix() {
@@ -84,15 +72,10 @@ async function checkpointZabbix() {
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
-        // Tenta acessar a página de login do Zabbix
         const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
-        // Se não houver resposta ou se a resposta não for "ok", envia mensagem de erro e encerra a execução
         if (!response || !response.ok()) {
-            const errorMessage = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
             console.error("❌ Erro ao conectar no site do Zabbix");
-            await enviarMensagemTexto(errorMessage);
-            await browser.close();
-            process.exit(1); // Encerra o script
+            throw new Error("Erro ao conectar no site do Zabbix");
         }
 
         const dataAlerta = new Date().toLocaleTimeString('pt-br', {
@@ -132,14 +115,6 @@ async function checkpointZabbix() {
 
         // Envia a mensagem sem verificação extra, pois o cliente já está autenticado
         await enviarMensagem(media, captionMessage);
-
-        // Após o envio da mensagem, apaga o arquivo de imagem salvo
-        try {
-            fs.unlinkSync(screenshotPath);
-            console.log(`✅ Arquivo de imagem ${screenshotPath} apagado com sucesso.`);
-        } catch (err) {
-            console.error(`⚠️ Falha ao apagar o arquivo de imagem ${screenshotPath}:`, err);
-        }
 
     } catch (error) {
         console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);

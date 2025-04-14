@@ -23,7 +23,7 @@ const PASSWORD = "Core@2024";
  * Configurações do WhatsApp
  */
 const chatId = '120363395485533355@g.us'; // Grupo do cliente para envio de alertas
-const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em caso de massiva ou problemas de conexão
+const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em caso de massiva
 
 /**
  * Variáveis globais e cache
@@ -140,11 +140,6 @@ async function loginZabbix() {
         return { browser, page };
     } catch (error) {
         console.error('❌ Erro ao conectar no site do Zabbix:', error);
-        // Envia mensagem para o grupo interno indicando o problema de conexão
-        enqueueMessage({
-            chatId: controleNumber,
-            message: "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista"
-        });
         process.exit(1);
     }
 }
