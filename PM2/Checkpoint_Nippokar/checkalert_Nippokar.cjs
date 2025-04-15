@@ -223,6 +223,7 @@ async function sendAlertMessage(chatId, alert) {
         `*Severidade:* ${alert.severity}\n\n` +
         `Equipe BOC`;
     enqueueMessage({ chatId, message });
+    process.stdout.write('\x07');
 }
 
 /**
@@ -234,6 +235,7 @@ async function sendMassiveMessage(controleNumber, count) {
         `Envio individual cancelado. Verifique imediatamente! ⚠️\n\n` +
         `Equipe BOC`;
     enqueueMessage({ chatId: controleNumber, message });
+    process.stdout.write('\x07');
 }
 
 /**
