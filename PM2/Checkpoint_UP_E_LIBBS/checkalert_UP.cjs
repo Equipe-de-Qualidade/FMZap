@@ -10,6 +10,11 @@ const fs = require('fs');
 const path = require('path');
 
 /**
+ * Define o caminho ao Auth
+ */
+const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
+
+/**
  * Configurações do Zabbix
  */
 const ZABBIX_LOGIN_URL = "http://192.168.126.132/zabbix/index.php";
@@ -93,7 +98,7 @@ async function startBrowser() {
  * Inicialização do Cliente WhatsApp
  */
 const client = new Client({
-    authStrategy: new LocalAuth(),
+    authStrategy: new LocalAuth({ dataPath: sessionDir }),
     puppeteer: {
         headless: true,
         executablePath: browserGC,
