@@ -23,7 +23,7 @@ const URL_ControlM = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.vi
 const URL_Firewall = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.view&page=1&filter_show=1&filter_hostids%5B%5D=10324&filter_application=&filter_name=&filter_severity=2&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1';
 const USERNAME = "altsecadmin";
 const PASSWORD = "Core@2024";
-
+const { exec } = require('child_process');
 /**
  * Configurações do WhatsApp
  */
@@ -91,6 +91,12 @@ async function startBrowser() {
             '--window-size=1920,1080'
         ],
         defaultViewport: null
+    });
+}
+
+async function beep(frequency = 880, duration = 150) {
+    exec(powershell "[console]::beep(${frequency}, ${duration})", (error) => {
+        if (error) console.error("Erro ao emitir beep:", error);
     });
 }
 
@@ -244,6 +250,8 @@ async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
+	beep(frequency = 880, duration = 150);
+	
 }
 
 /**
@@ -253,6 +261,7 @@ async function sendMassiveMessage(controleNumber, count) {
     const message = `⚠️ Foram detectados ${count} alertas novos de uma só vez. Envio individual cancelado. Verifique imediatamente! ⚠️\n\nEquipe BOC`;
     console.log('🟡 Preparando para enviar mensagem massiva:', message);
     enqueueMessage({ chatId: controleNumber, message });
+	beep(frequency = 880, duration = 150);
 }
 
 /**
