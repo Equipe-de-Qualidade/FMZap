@@ -144,8 +144,28 @@ async function loginZabbix() {
         console.log('✅ Login no Zabbix realizado com sucesso.');
         return { browser, page };
     } catch (error) {
-        console.error('❌ Erro ao conectar no site do Zabbix:', error);
-        process.exit(1);
+        console.error('❌ Falha ao conectar ao Zabbix.');
+        throw error;
+    }
+}
+
+/**
+ * Função para verificar a conexão com o Zabbix
+ */
+async function checkZabbixConnection() {
+    console.log('🟡 Verificando conexão com o Zabbix...');
+    try {
+        const { browser, page } = await loginZabbix();
+        await browser.close(); // Fechamos o browser após verificar a conexão
+        console.log('✅ Conexão com o Zabbix bem-sucedida.');
+        return true;
+    } catch (error) {
+        console.error('❌ Falha ao conectar ao Zabbix.');
+        const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
+        enqueueMessage({ chatId: controleNumber, message });
+        console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
+        setTimeout(() => process.exit(), 3000);
+        return false;
     }
 }
 
@@ -164,7 +184,7 @@ function parseDurationToMinutes(durationStr) {
 }
 
 /**
- * Função para extrair alertas de uma página do Zabbix.
+ * Função para extrair alertas de uma página do Zabbix
  */
 async function extractAlerts(page) {
     await page.waitForSelector('.list-table', { timeout: 10000 });
@@ -239,6 +259,9 @@ async function sendMassiveMessage(controleNumber, count) {
  * Função principal para processamento dos alertas
  */
 async function processAlerts() {
+    const isConnected = await checkZabbixConnection();
+    if (!isConnected) return; // Se a conexão falhar, o script será interrompido dentro de checkZabbixConnection
+
     let cache = loadCache();
     let cacheSet = new Set(cache);
 
@@ -267,10 +290,8 @@ async function processAlerts() {
         console.log(`🔵 Alertas novos elegíveis em ${d.name}: ${eligibleAlerts.length} (Total de alertas: ${totalAlerts})`);
     });
 
-    // Consolida todos os alertas
     const allAlerts = [...gerais, ...controlM, ...firewall];
 
-    // Filtra alertas novos (que ainda não estão no cache) e que passam pelos filtros de severidade e duração
     let newAlerts = [];
     for (let alert of allAlerts) {
         const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
@@ -286,8 +307,6 @@ async function processAlerts() {
 
     console.log(`🟢 Total de alertas novos elegíveis (antes de remover duplicatas): ${newAlerts.length}`);
 
-    // Agrupamento para remover duplicatas: se dois ou mais alertas possuírem a mesma chave (host, problema e horário)
-    // registra-se a duplicidade e mantém apenas um alerta para envio.
     const uniqueAlertsMap = {};
     let duplicateDetected = false;
 
@@ -302,7 +321,6 @@ async function processAlerts() {
         }
     });
 
-    // Envia aviso para o grupo interno caso tenha ocorrido duplicidade
     if (duplicateDetected) {
         const message = "⚠ Detectado duplicidade dos alertas, realizado o envio singular. Verifique se houve algum problema";
         enqueueMessage({ chatId: controleNumber, message });

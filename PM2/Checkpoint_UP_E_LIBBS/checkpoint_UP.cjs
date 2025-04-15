@@ -62,27 +62,71 @@ async function enviarMensagem(media, captionMessage, tentativas = 3) {
             return;
         } catch (error) {
             console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
-            await new Promise(resolve => setTimeout(resolve, 3000)); // Aguarda 3 segundos antes de tentar novamente
+            await new Promise(resolve => setTimeout(resolve, 3000));
         }
     }
     console.error("⚠️ Todas as tentativas de envio falharam.");
 }
 
 /**
+ * Função para enviar mensagem de texto ao WhatsApp
+ */
+async function enviarMensagemSemMedia(message, tentativas = 3) {
+    for (let i = 0; i < tentativas; i++) {
+        try {
+            await client.sendMessage(chatId, message);
+            console.log(`✅ Mensagem enviada para o grupo ${chatId}: ${message}`);
+            return;
+        } catch (error) {
+            console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
+            await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+    }
+    console.error("⚠️ Todas as tentativas de envio falharam.");
+}
+
+/**
+ * Função para verificar a conexão com o Zabbix
+ */
+async function checkZabbixConnection() {
+    console.log('🟡 Verificando conexão com o Zabbix...');
+    try {
+        const browser = await startBrowser();
+        const page = await browser.newPage();
+        await page.setViewport({ width: 1920, height: 1080 });
+        await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
+        await page.type('input[name="name"]', USERNAME);
+        await page.type('input[name="password"]', PASSWORD);
+        await Promise.all([
+            page.click('#enter'),
+            page.waitForNavigation({ waitUntil: 'networkidle0' })
+        ]);
+        console.log('✅ Conexão com o Zabbix bem-sucedida.');
+        await browser.close();
+        return true;
+    } catch (error) {
+        console.error('❌ Falha ao conectar ao Zabbix.');
+        const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
+        await enviarMensagemSemMedia(message);
+        console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
+        setTimeout(() => process.exit(), 3000);
+        return false;
+    }
+}
+
+/**
  * Função para realizar o checkpoint no Zabbix e enviar o print via WhatsApp
  */
 async function checkpointZabbix() {
+    const isConnected = await checkZabbixConnection();
+    if (!isConnected) return;
+
     const browser = await startBrowser();
     const page = await browser.newPage();
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
-        const response = await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
-        if (!response || !response.ok()) {
-            console.error("❌ Erro ao conectar no site do Zabbix");
-            throw new Error("Erro ao conectar no site do Zabbix");
-        }
-
+        await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
         const dataAlerta = new Date().toLocaleTimeString('pt-br', {
             timeZone: "America/Sao_Paulo",
             hour: '2-digit',
@@ -118,7 +162,6 @@ async function checkpointZabbix() {
         const captionMessage = `Checkpoint ${horaExecucao} - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
         const media = MessageMedia.fromFilePath(screenshotPath);
 
-        // Envia a mensagem sem verificação extra, pois o cliente já está autenticado
         await enviarMensagem(media, captionMessage);
 
     } catch (error) {
@@ -147,7 +190,6 @@ const client = new Client({
 });
 
 // ChatId do grupo ou contato (certifique-se de que está correto)
-// Para grupos, o id geralmente termina com '@g.us'
 const chatId = '120363395485533355@g.us';
 
 client.on('qr', (qr) => {
@@ -162,7 +204,6 @@ client.on('ready', async () => {
         console.log('🟩 Iniciando o checkpoint da UP Brasil...');
         await checkpointZabbix();
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-        // Aguarda alguns segundos para garantir o envio da mensagem antes de encerrar
         setTimeout(async () => {
             await client.destroy();
             process.exit(0);
