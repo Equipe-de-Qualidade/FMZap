@@ -94,12 +94,6 @@ async function startBrowser() {
     });
 }
 
-async function beep(frequency = 880, duration = 150) {
-    exec(powershell "[console]::beep(${frequency}, ${duration})", (error) => {
-        if (error) console.error("Erro ao emitir beep:", error);
-    });
-}
-
 /**
  * Inicialização do Cliente WhatsApp
  */
@@ -250,8 +244,7 @@ async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
-	beep(frequency = 880, duration = 150);
-	
+    process.stdout.write('\x07');	
 }
 
 /**
@@ -261,7 +254,7 @@ async function sendMassiveMessage(controleNumber, count) {
     const message = `⚠️ Foram detectados ${count} alertas novos de uma só vez. Envio individual cancelado. Verifique imediatamente! ⚠️\n\nEquipe BOC`;
     console.log('🟡 Preparando para enviar mensagem massiva:', message);
     enqueueMessage({ chatId: controleNumber, message });
-	beep(frequency = 880, duration = 150);
+    process.stdout.write('\x07');
 }
 
 /**
