@@ -1,6 +1,6 @@
 /**
  * APIs importadas para a execução do código
- */
+*/
 require('module').globalPaths.push('../../node_modules');
 const qrcode = require('qrcode-terminal');
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
@@ -11,17 +11,28 @@ const path = require('path');
 
 /**
  * Define o caminho ao Auth
- */
+*/
 const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
 
 /**
  * Configurações do Zabbix
- */
+*/
 const ZABBIX_LOGIN_URL = "http://192.168.126.134/zabbix/index.php";
 const ZABBIX_DASHBOARD_URL = "http://192.168.126.134/zabbix/zabbix.php?show=3&name=&severities%5B4%5D=4&severities%5B5%5D=5&inventory%5B0%5D%5Bfield%5D=type&inventory%5B0%5D%5Bvalue%5D=&evaltype=0&tags%5B0%5D%5Btag%5D=&tags%5B0%5D%5Boperator%5D=0&tags%5B0%5D%5Bvalue%5D=&show_tags=3&tag_name_format=0&tag_priority=&show_opdata=0&show_suppressed=1&unacknowledged=1&filter_name=&filter_show_counter=0&filter_custom_time=0&sort=clock&sortorder=DESC&age_state=0&compact_view=0&show_timeline=0&details=0&highlight_row=0&action=problem.view&groupids%5B%5D=174&groupids%5B%5D=177&groupids%5B%5D=178";
 const USERNAME = "altsecadmin";
 const PASSWORD = "Core2023";
+const INTERNAL_GRUPO = '120363395485533355@g.us';//Grupo interno para mensagens de erro
+const Grupo_NIPPO = '120363395485533355@g.us';// Grupo_NIPPO do grupo ou contato (para grupos, geralmente termina com '@g.us')
 
+
+/**
+ * Função para envio de mensagens
+ */
+function enqueueMessage({ chatId, message }) {
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
 /**
  * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
  */
@@ -84,12 +95,14 @@ async function extractAlerts(page) {
 async function enviarMensagem(media, captionMessage, tentativas = 3) {
     for (let i = 0; i < tentativas; i++) {
         try {
-            await client.sendMessage(chatId, media, { caption: captionMessage });
-            console.log(`✅ Mensagem enviada para o grupo ${chatId} com a legenda: ${captionMessage}`);
+            await client.sendMessage(Grupo_NIPPO, media, { caption: captionMessage });
+            console.log(`✅ Mensagem enviada para o grupo ${Grupo_NIPPO} com a legenda: ${captionMessage}`);
             return;
         } catch (error) {
             console.error(`⚠️ Tentativa ${i + 1} falhou:`, error);
             await new Promise(resolve => setTimeout(resolve, 3000)); // aguarda 3 segundos antes de tentar novamente
+            const message = "⚠️ Ocorreu um erro ao enviar a mensagem. Verifique o sistema.";
+            enqueueMessage({ chatId: INTERNAL_GRUPO, message });
         }
     }
     console.error("⚠️ Todas as tentativas de envio falharam.");
@@ -101,8 +114,8 @@ async function enviarMensagem(media, captionMessage, tentativas = 3) {
 async function enviarMensagemSemMedia(message, tentativas = 3) {
     for (let i = 0; i < tentativas; i++) {
         try {
-            await client.sendMessage(chatId, message);
-            console.log(`✅ Mensagem enviada para o grupo ${chatId}: ${message}`);
+            await client.sendMessage(Grupo_NIPPO, message);
+            console.log(`✅ Mensagem enviada para o grupo ${Grupo_NIPPO}: ${message}`);
             return;
         } catch (error) {
             console.error(`⚠️ Tentativa ${i + 1} falhou:`, error);
@@ -158,6 +171,7 @@ async function checkpointZabbix() {
         if (!response || !response.ok()) {
             console.error("❌ Erro ao conectar no site do Zabbix");
             throw new Error("Erro ao conectar no site do Zabbix");
+            const message = "⚠️ Erro ao conectar no site do Zabbix da NippoKar. Verifique a conexão.";
         }
         const loginTime = new Date().toLocaleTimeString('pt-br', {
             timeZone: "America/Sao_Paulo",
@@ -228,8 +242,6 @@ const client = new Client({
     }
 });
 
-// ChatId do grupo ou contato (para grupos, geralmente termina com '@g.us')
-const chatId = '120363395485533355@g.us';
 
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');

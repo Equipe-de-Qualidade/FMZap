@@ -49,6 +49,7 @@ const LIBBS_USERNAME = "monitoramento2.core";
 const LIBBS_PASSWORD = "WsvRXv}]zeKGVY#]qps7";
 const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
 const LIBBS_CHAT_ID = '120363395485533355@g.us';
+const INTERNAL_GRUPO = '120363395485533355@g.us';
 
 /**
  * Função auxiliar para aguardar um determinado tempo (em ms)
@@ -83,6 +84,14 @@ async function loginLIBBS(page) {
         return false;
     }
 }
+/**
+ * Função para envio de mensagens
+ */
+function enqueueMessage({ chatId, message }) {
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
 
 /**
  * Fluxo principal para capturar o checkpoint da LIBBS e enviar a imagem via WhatsApp.
@@ -109,11 +118,16 @@ async function checkLIBBSCheckpointAndSend() {
         if (!response || !response.ok()) {
             console.error("❌ Erro ao conectar na AWS");
             throw new Error("Erro ao conectar na AWS");
+            const message = `❌ Erro ao conectar na AWS: ${response.status()}`;
+            enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+
         }
         await wait(10000);
         const loggedIn = await loginLIBBS(page);
         if (!loggedIn) {
             console.error("Não foi possível logar na LIBBS. Abortando checkpoint.");
+            const message = `❌ Não foi possível logar na LIBBS. Abortando checkpoint.`;
+            enqueueMessage({ chatId: INTERNAL_GRUPO, message });
             return;
         }
         await wait(10000);
@@ -136,6 +150,8 @@ async function checkLIBBSCheckpointAndSend() {
 
     } catch (error) {
         console.error("Erro ao capturar checkpoint na LIBBS:", error);
+        const message = `❌ Erro ao capturar checkpoint na LIBBS: ${error.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
     } finally {
         await browser.close();
     }
@@ -158,6 +174,8 @@ async function acceptCookiesIfPresent(page) {
         await wait(2000);
     } catch (error) {
         console.log("Botão de Accept Cookies não encontrado ou ocorreu erro:", error);
+        const message = `⚠️ Botão de Accept Cookies não encontrado ou ocorreu erro: ${error.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
     }
 }
 
@@ -178,7 +196,7 @@ async function sendImageToWhatsAppLIBBS() {
             minute: '2-digit',
             hour12: false
         });
-        const mensagem = `Checkpoint ${dataHora} - AWS\n\nEquipe BOC`;
+        const mensagem = `Checkpoint ${dataHora}\n\nEquipe BOC`;
         console.log('Enviando imagem e mensagem...');
         await client.sendMessage(LIBBS_CHAT_ID, media, { caption: mensagem });
         console.log(`✅ Checkpoint da LIBBS enviado com sucesso para ${LIBBS_CHAT_ID}!`);
@@ -188,6 +206,8 @@ async function sendImageToWhatsAppLIBBS() {
         process.exit(0);
     } catch (err) {
         console.error('❌ Erro ao enviar imagem:', err);
+        const message = `❌ Erro ao enviar imagem do checkpoint da LIBBS: ${err.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
     }
 }
 

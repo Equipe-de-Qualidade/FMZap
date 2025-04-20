@@ -161,7 +161,7 @@ async function checkZabbixConnection() {
         return true;
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
-        const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
+        const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
         enqueueMessage({ chatId: controleNumber, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
         setTimeout(() => process.exit(), 3000);
@@ -244,6 +244,8 @@ async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
+    const mensagem = `Um novo alerta foi enviado no grupo UP! E sua criticidade é ${alert.severity}`;
+    enqueueMessage({ chatId: controleNumber, message: mensagem });
     process.stdout.write('\x07');	
 }
 

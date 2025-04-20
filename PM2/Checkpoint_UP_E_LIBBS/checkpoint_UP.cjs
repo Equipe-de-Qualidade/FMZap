@@ -16,11 +16,13 @@ const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
 
 /**
  * Configurações do Zabbix
- */
+*/
 const ZABBIX_LOGIN_URL = "http://192.168.126.132/zabbix/index.php";
 const ZABBIX_DASHBOARD_URL = "http://192.168.126.132/zabbix/zabbix.php?action=dashboard.view&ddreset=1";
 const USERNAME = "altsecadmin";
 const PASSWORD = "Core@2024";
+const Grupo_UP = '120363395485533355@g.us';// Grupo_UP do grupo ou contato (certifique-se de que está correto)
+const INTERNAL_GRUPO = '120363395485533355@g.us';//Grupo interno para mensagens de erro
 
 /**
  * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
@@ -50,15 +52,22 @@ async function startBrowser() {
         defaultViewport: null
     });
 }
-
+/**
+ * Função para envio de mensagens
+ */
+function enqueueMessage({ chatId, message }) {
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
 /**
  * Função para enviar mensagem ao WhatsApp
  */
 async function enviarMensagem(media, captionMessage, tentativas = 3) {
     for (let i = 0; i < tentativas; i++) {
         try {
-            await client.sendMessage(chatId, media, { caption: captionMessage });
-            console.log(`✅ Mensagem enviada para o grupo ${chatId} com a legenda: ${captionMessage}`);
+            await client.sendMessage(Grupo_UP, media, { caption: captionMessage });
+            console.log(`✅ Mensagem enviada para o grupo ${Grupo_UP} com a legenda: ${captionMessage}`);
             return;
         } catch (error) {
             console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
@@ -74,11 +83,13 @@ async function enviarMensagem(media, captionMessage, tentativas = 3) {
 async function enviarMensagemSemMedia(message, tentativas = 3) {
     for (let i = 0; i < tentativas; i++) {
         try {
-            await client.sendMessage(chatId, message);
-            console.log(`✅ Mensagem enviada para o grupo ${chatId}: ${message}`);
+            await client.sendMessage(Grupo_UP, message);
+            console.log(`✅ Mensagem enviada para o grupo ${Grupo_UP}: ${message}`);
             return;
         } catch (error) {
             console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
+            const message = "⚠️ Ocorreu um erro ao enviar a mensagem. Verifique o sistema.";
+            enqueueMessage({ chatId: INTERNAL_GRUPO, message });
             await new Promise(resolve => setTimeout(resolve, 3000));
         }
     }
@@ -107,7 +118,7 @@ async function checkZabbixConnection() {
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
-        await enviarMensagemSemMedia(message);
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
         setTimeout(() => process.exit(), 3000);
         return false;
@@ -166,6 +177,9 @@ async function checkpointZabbix() {
 
     } catch (error) {
         console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
+        const message = "⚠️ Erro ao conectar no site do Zabbix da UP. Verifique o sistema.";
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+        console.error('🛑 Erro de execução detectado. Enviando mensagem e interrompendo execução.');
     } finally {
         await browser.close();
         console.log('🛑 Processo de print/checkpoint encerrado.');
@@ -189,8 +203,6 @@ const client = new Client({
     }
 });
 
-// ChatId do grupo ou contato (certifique-se de que está correto)
-const chatId = '120363395485533355@g.us';
 
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
