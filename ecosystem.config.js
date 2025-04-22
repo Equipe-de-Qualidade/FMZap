@@ -84,5 +84,17 @@ module.exports = {
             out_file: "/dev/stdout", // Envia logs para a saída padrão
             error_file: "/dev/stderr", // Envia erros para a saída de erro padrão
         },
+        {
+            name: "clear_PC", // Nome do processo
+            script: "PM2/Checkpoint_Nippokar/LimpaCache_Nippokar.cjs", // Script que será executado
+            cron_restart: "0 1,3,5,7,9,11,13,15,17,19,21,23 * * *", // Executa nos horários pares 
+            interpreter: "node", // Define o interpretador
+            autorestart: false, // Não reinicia automaticamente
+            watch: false, // Não monitora alterações no script
+            log_date_format: "YYYY-MM-DD HH:mm:ss",// Formato da data no log
+            merge_logs: true,// Mescla os logs
+            out_file: "/dev/stdout", // Envia logs para a saída padrão
+            error_file: "/dev/stderr", // Envia erros para a saída de erro padrão
+        },
     ]
 };
