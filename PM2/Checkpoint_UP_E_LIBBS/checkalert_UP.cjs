@@ -35,7 +35,7 @@ const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em
  */
 let browserGC;
 let cacheFile = path.join(__dirname, 'cache_UP.json');
-const MIN_DURATION = 3; // minutos
+const MIN_DURATION = 1; // minutos
 const MAX_DURATION = 7; // minutos
 
 /**
