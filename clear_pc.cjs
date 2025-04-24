@@ -13,7 +13,6 @@ async function clearPC() {
         await clearChrome();
         await clearTemp();
         await clearRecycleBin();
-        await desfragmentando_disco();
         console.log('🟢 Limpeza automática do PC concluída com sucesso!');
         console.log('🟢Atualizando o node e o puppeteer...');
         await updateNode();
