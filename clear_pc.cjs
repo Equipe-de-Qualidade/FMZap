@@ -199,26 +199,7 @@ async function clearRecycleBin() {
     }
 }
 
-async function desfragmentando_disco() {
-    console.log('🟡 Desfragmentando o disco...');
-    
-    try {
-        const { stdout } = await execPromise('defrag C: /U /V');
-        console.log('✔️ Disco desfragmentado com sucesso');
-        console.log('📊 Resultado:', stdout);
-    } catch (error) {
-        console.error('🔴 Erro ao desfragmentar o disco:', error.message);
-        console.log('⚠️ Tentando otimização para SSD...');
-        
-        try {
-            const { stdout } = await execPromise('defrag C: /O /U');
-            console.log('✔️ Otimização para SSD realizada');
-            console.log('📊 Resultado:', stdout);
-        } catch (ssdError) {
-            console.error('🔴 Falha na otimização do disco:', ssdError.message);
-        }
-    }
-}
+
 
 // Executar o script
 clearPC();
