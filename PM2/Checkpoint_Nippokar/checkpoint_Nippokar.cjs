@@ -33,6 +33,18 @@ function enqueueMessage({ chatId, message }) {
         .then(() => console.log(`Mensagem enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
+/**
+ * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
+ */
+let browserGC;
+if (os.platform() === 'linux') {
+    browserGC = '/usr/bin/google-chrome';
+} else if (os.platform() === 'win32') {
+    browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+} else {
+    console.log('Sistema operacional não suportado.');
+    process.exit();
+}
 
 /**
  * Inicialização do Browser
@@ -40,7 +52,7 @@ function enqueueMessage({ chatId, message }) {
 async function startBrowser() {
     return await puppeteer.launch({
         headless: true,
-
+        executablePath: browserGC,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -220,7 +232,7 @@ const client = new Client({
     authStrategy: new LocalAuth({ dataPath: sessionDir }),
     puppeteer: {
         headless: true,
-
+        executablePath: browserGC,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',

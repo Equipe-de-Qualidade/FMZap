@@ -10,6 +10,18 @@ const fs = require('fs');
 const path = require('path');
 const { text } = require('stream/consumers');
 
+/**
+ * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
+ */
+let browserGC;
+if (os.platform() === 'linux') {
+    browserGC = '/usr/bin/google-chrome';
+} else if (os.platform() === 'win32') {
+    browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+} else {
+    console.log('Sistema operacional não suportado.');
+    process.exit();
+}
 
 /**
  * Inicializando o cliente do WhatsApp Web
@@ -18,6 +30,7 @@ const client = new Client({
     authStrategy: new LocalAuth(),
     puppeteer: {
         headless: true,
+        executablePath: browserGC,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -81,6 +94,7 @@ async function loginLIBBS(page) {
 async function checkLIBBSCheckpointAndSend() {
     const browser = await puppeteer.launch({
         headless: true,
+        executablePath: browserGC,
         defaultViewport: null,
         args: [
             '--no-sandbox',
