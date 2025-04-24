@@ -31,7 +31,7 @@ const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em
 /**
  * Variáveis globais e cache
  */
-let browserGC;
+
 let cacheFile = path.join(__dirname, 'cache_Nippokar.json');
 const MIN_DURATION = 3; // minutos
 const MAX_DURATION = 7; // minutos
@@ -63,17 +63,7 @@ function saveCache(cache) {
     }
 }
 
-/**
- * Determina o caminho do Chrome de acordo com o SO
- */
-if (os.platform() === 'linux') {
-    browserGC = '/usr/bin/google-chrome';
-} else if (os.platform() === 'win32') {
-    browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-} else {
-    console.log('Sistema operacional não suportado.');
-    process.exit();
-}
+
 
 /**
  * Inicialização do Browser
@@ -81,7 +71,7 @@ if (os.platform() === 'linux') {
 async function startBrowser() {
     return await puppeteer.launch({
         headless: true,
-        executablePath: browserGC,
+
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -98,7 +88,7 @@ const client = new Client({
     authStrategy: new LocalAuth({ dataPath: sessionDir }),
     puppeteer: {
         headless: true,
-        executablePath: browserGC,
+
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
