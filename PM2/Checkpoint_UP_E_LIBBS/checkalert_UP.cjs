@@ -23,7 +23,7 @@ const URL_ControlM = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.vi
 const URL_Firewall = 'http://192.168.126.132/zabbix/zabbix.php?action=problem.view&page=1&filter_show=1&filter_hostids%5B%5D=10324&filter_application=&filter_name=&filter_severity=2&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1';
 const USERNAME = "altsecadmin";
 const PASSWORD = "Core@2024";
-const { exec } = require('child_process');
+
 /**
  * Configurações do WhatsApp
  */
@@ -33,7 +33,6 @@ const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em
 /**
  * Variáveis globais e cache
  */
-let browserGC;
 let cacheFile = path.join(__dirname, 'cache_UP.json');
 const MIN_DURATION = 1; // minutos
 const MAX_DURATION = 7; // minutos
@@ -67,21 +66,6 @@ function saveCache(cache) {
 }
 
 /**
- * Inicialização do Browser
- */
-async function startBrowser() {
-    return await puppeteer.launch({
-        headless: true,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
-        ],
-        defaultViewport: null
-    });
-}
-
-/**
  * Inicialização do Cliente WhatsApp
  */
 const client = new Client({
@@ -112,12 +96,11 @@ function enqueueMessage({ chatId, message }) {
 }
 
 /**
- * Função para fazer login no Zabbix
+ * Função para fazer login no Zabbix e retornar a página autenticada
  */
-async function loginZabbix() {
+async function loginZabbix(browser) {
     console.log('🟡 Realizando login no Zabbix...');
     try {
-        const browser = await startBrowser();
         const page = await browser.newPage();
         await page.setViewport({ width: 1920, height: 1080 });
         await page.goto(ZABBIX_LOGIN_URL, { waitUntil: 'networkidle0' });
@@ -128,7 +111,7 @@ async function loginZabbix() {
             page.waitForNavigation({ waitUntil: 'networkidle0' })
         ]);
         console.log('✅ Login no Zabbix realizado com sucesso.');
-        return { browser, page };
+        return page;
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
         throw error;
@@ -136,22 +119,21 @@ async function loginZabbix() {
 }
 
 /**
- * Função para verificar a conexão com o Zabbix
+ * Função para verificar a conexão com o Zabbix e retornar a página autenticada
  */
-async function checkZabbixConnection() {
+async function checkZabbixConnection(browser) {
     console.log('🟡 Verificando conexão com o Zabbix...');
     try {
-        const { browser, page } = await loginZabbix();
-        await browser.close(); // Fechamos o browser após verificar a conexão
+        const page = await loginZabbix(browser);
         console.log('✅ Conexão com o Zabbix bem-sucedida.');
-        return true;
+        return page;
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
         enqueueMessage({ chatId: controleNumber, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
         setTimeout(() => process.exit(), 3000);
-        return false;
+        throw error;
     }
 }
 
@@ -174,7 +156,7 @@ function parseDurationToMinutes(durationStr) {
  */
 async function extractAlerts(page) {
     await page.waitForSelector('.list-table', { timeout: 10000 });
-    await new Promise(resolve => setTimeout(resolve, 2000)); // tempo extra
+    await new Promise(resolve => setTimeout(resolve, 2000));
     const alerts = await page.evaluate(() => {
         const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
         const alertData = [];
@@ -194,33 +176,24 @@ async function extractAlerts(page) {
 }
 
 /**
- * Funções para extrair alertas por tipo
+ * Funções para extrair alertas por tipo usando a mesma página autenticada
  */
-async function viewAlertsGerais() {
+async function viewAlertsGerais(page) {
     console.log('🟡 Verificando alertas Gerais...');
-    const { browser, page } = await loginZabbix();
     await page.goto(URL_Gerais, { waitUntil: 'networkidle0' });
-    const alerts = await extractAlerts(page);
-    await browser.close();
-    return alerts;
+    return await extractAlerts(page);
 }
 
-async function viewAlertsControlM() {
+async function viewAlertsControlM(page) {
     console.log('🟡 Verificando alertas ControlM...');
-    const { browser, page } = await loginZabbix();
     await page.goto(URL_ControlM, { waitUntil: 'networkidle0' });
-    const alerts = await extractAlerts(page);
-    await browser.close();
-    return alerts;
+    return await extractAlerts(page);
 }
 
-async function viewAlertsFirewall() {
+async function viewAlertsFirewall(page) {
     console.log('🟡 Verificando alertas Firewall...');
-    const { browser, page } = await loginZabbix();
     await page.goto(URL_Firewall, { waitUntil: 'networkidle0' });
-    const alerts = await extractAlerts(page);
-    await browser.close();
-    return alerts;
+    return await extractAlerts(page);
 }
 
 /**
@@ -232,7 +205,7 @@ async function sendAlertMessage(chatId, alert) {
     enqueueMessage({ chatId, message });
     const mensagem = `Um novo alerta foi enviado no grupo UP! E sua criticidade é ${alert.severity}`;
     enqueueMessage({ chatId: controleNumber, message: mensagem });
-    process.stdout.write('\x07');	
+    process.stdout.write('\x07');
 }
 
 /**
@@ -249,89 +222,103 @@ async function sendMassiveMessage(controleNumber, count) {
  * Função principal para processamento dos alertas
  */
 async function processAlerts() {
-    const isConnected = await checkZabbixConnection();
-    if (!isConnected) return; // Se a conexão falhar, o script será interrompido dentro de checkZabbixConnection
+    const browser = await puppeteer.launch({
+        headless: true,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--window-size=1920,1080'
+        ],
+        defaultViewport: null
+    });
 
-    let cache = loadCache();
-    let cacheSet = new Set(cache);
+    try {
+        const page = await checkZabbixConnection(browser);
 
-    // Extrai alertas de todas as fontes
-    const gerais = await viewAlertsGerais();
-    const controlM = await viewAlertsControlM();
-    const firewall = await viewAlertsFirewall();
+        // Extrai alertas de todas as fontes usando a mesma página
+        const gerais = await viewAlertsGerais(page);
+        const controlM = await viewAlertsControlM(page);
+        const firewall = await viewAlertsFirewall(page);
 
-    console.log("🟦 Resumo dos alertas por dashboard:");
-    const dashboards = [
-        { name: "Alertas Gerais", alerts: gerais },
-        { name: "ControlM", alerts: controlM },
-        { name: "Firewall", alerts: firewall }
-    ];
+        console.log("🟦 Resumo dos alertas por dashboard:");
+        const dashboards = [
+            { name: "Alertas Gerais", alerts: gerais },
+            { name: "ControlM", alerts: controlM },
+            { name: "Firewall", alerts: firewall }
+        ];
 
-    dashboards.forEach(d => {
-        const totalAlerts = d.alerts.length;
-        const eligibleAlerts = d.alerts.filter(alert => {
-            if (alert.severity.trim() === "Information") return false;
-            const durationMinutes = parseDurationToMinutes(alert.durationStr);
-            if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) return false;
-            const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-            if (cacheSet.has(uniqueKey)) return false;
-            return true;
+        let cache = loadCache();
+        let cacheSet = new Set(cache);
+
+        dashboards.forEach(d => {
+            const totalAlerts = d.alerts.length;
+            const eligibleAlerts = d.alerts.filter(alert => {
+                if (alert.severity.trim() === "Information") return false;
+                const durationMinutes = parseDurationToMinutes(alert.durationStr);
+                if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) return false;
+                const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
+                if (cacheSet.has(uniqueKey)) return false;
+                return true;
+            });
+            console.log(`🔵 Alertas novos elegíveis em ${d.name}: ${eligibleAlerts.length} (Total de alertas: ${totalAlerts})`);
         });
-        console.log(`🔵 Alertas novos elegíveis em ${d.name}: ${eligibleAlerts.length} (Total de alertas: ${totalAlerts})`);
-    });
 
-    const allAlerts = [...gerais, ...controlM, ...firewall];
+        const allAlerts = [...gerais, ...controlM, ...firewall];
 
-    let newAlerts = [];
-    for (let alert of allAlerts) {
-        const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-        if (cacheSet.has(uniqueKey)) continue;
-        if (alert.severity.trim() === "Information") {
-            cacheSet.add(uniqueKey);
-            continue;
+        let newAlerts = [];
+        for (let alert of allAlerts) {
+            const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
+            if (cacheSet.has(uniqueKey)) continue;
+            if (alert.severity.trim() === "Information") {
+                cacheSet.add(uniqueKey);
+                continue;
+            }
+            const durationMinutes = parseDurationToMinutes(alert.durationStr);
+            if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) continue;
+            newAlerts.push({ ...alert, uniqueKey });
         }
-        const durationMinutes = parseDurationToMinutes(alert.durationStr);
-        if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) continue;
-        newAlerts.push({ ...alert, uniqueKey });
-    }
 
-    console.log(`🟢 Total de alertas novos elegíveis (antes de remover duplicatas): ${newAlerts.length}`);
+        console.log(`🟢 Total de alertas novos elegíveis (antes de remover duplicatas): ${newAlerts.length}`);
 
-    const uniqueAlertsMap = {};
-    let duplicateDetected = false;
+        const uniqueAlertsMap = {};
+        let duplicateDetected = false;
 
-    newAlerts.forEach(alert => {
-        const key = alert.uniqueKey;
-        if (uniqueAlertsMap[key]) {
-            uniqueAlertsMap[key].duplicateCount = (uniqueAlertsMap[key].duplicateCount || 1) + 1;
-            duplicateDetected = true;
-            console.warn(`Aviso: Duplicidade de alerta detectada para ${key}`);
+        newAlerts.forEach(alert => {
+            const key = alert.uniqueKey;
+            if (uniqueAlertsMap[key]) {
+                uniqueAlertsMap[key].duplicateCount = (uniqueAlertsMap[key].duplicateCount || 1) + 1;
+                duplicateDetected = true;
+                console.warn(`Aviso: Duplicidade de alerta detectada para ${key}`);
+            } else {
+                uniqueAlertsMap[key] = alert;
+            }
+        });
+
+        if (duplicateDetected) {
+            const message = "⚠ Detectado duplicidade dos alertas, realizado o envio singular. Verifique se houve algum problema";
+            enqueueMessage({ chatId: controleNumber, message });
+        }
+
+        const dedupedNewAlerts = Object.values(uniqueAlertsMap);
+        console.log(`🟢 Total de alertas novos elegíveis (após remoção de duplicatas): ${dedupedNewAlerts.length}`);
+
+        if (dedupedNewAlerts.length > 10) {
+            await sendMassiveMessage(controleNumber, dedupedNewAlerts.length);
         } else {
-            uniqueAlertsMap[key] = alert;
+            for (let alert of dedupedNewAlerts) {
+                await sendAlertMessage(chatId, alert);
+                cacheSet.add(alert.uniqueKey);
+            }
         }
-    });
 
-    if (duplicateDetected) {
-        const message = "⚠ Detectado duplicidade dos alertas, realizado o envio singular. Verifique se houve algum problema";
-        enqueueMessage({ chatId: controleNumber, message });
+        saveCache(Array.from(cacheSet));
+    } catch (error) {
+        console.error('Erro durante o processamento:', error);
+    } finally {
+        await browser.close();
+        console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
+        setTimeout(() => process.exit(), 3000);
     }
-
-    const dedupedNewAlerts = Object.values(uniqueAlertsMap);
-    console.log(`🟢 Total de alertas novos elegíveis (após remoção de duplicatas): ${dedupedNewAlerts.length}`);
-
-    if (dedupedNewAlerts.length > 10) {
-        await sendMassiveMessage(controleNumber, dedupedNewAlerts.length);
-    } else {
-        for (let alert of dedupedNewAlerts) {
-            await sendAlertMessage(chatId, alert);
-            cacheSet.add(alert.uniqueKey);
-        }
-    }
-
-    saveCache(Array.from(cacheSet));
-
-    console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
-    setTimeout(() => process.exit(), 3000);
 }
 
 client.on('ready', async () => {
