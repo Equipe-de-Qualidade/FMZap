@@ -191,7 +191,7 @@ async function sendImageToWhatsAppLIBBS() {
             hour12: false
         });
 
-        const mensagem = `Checkpoint ${dataHora}\n\nEquipe BOC`;
+        const mensagem = `Checkpoint ${dataHora} - AWS\n\nEquipe BOC`;
         console.log('Enviando imagem e mensagem...');
         await client.sendMessage(LIBBS_CHAT_ID, media, { caption: mensagem });
         console.log(`✅ Checkpoint da LIBBS enviado com sucesso para ${LIBBS_CHAT_ID}!`);
