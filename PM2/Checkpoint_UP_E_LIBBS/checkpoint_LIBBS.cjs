@@ -13,6 +13,7 @@ const path = require('path');
  * Define o caminho do Auth duas pastas acima
  */
 const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
+fs.mkdirSync(sessionDir, { recursive: true });   // <-- garante a pasta
 
 /**
  * Inicializando o cliente do WhatsApp Web
@@ -197,7 +198,6 @@ async function sendImageToWhatsAppLIBBS() {
 
         await wait(3000);
         await client.destroy();
-        process.exit(0);
 
     } catch (err) {
         console.error('❌ Erro ao enviar imagem:', err);

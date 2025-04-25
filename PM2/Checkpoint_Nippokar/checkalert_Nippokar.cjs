@@ -8,11 +8,13 @@ const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
+const { exec } = require('child_process');
 
 /**
  * Define o caminho ao Auth
  */
 const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
+fs.mkdirSync(sessionDir, { recursive: true });
 
 /**
  * Configurações do Zabbix
@@ -21,7 +23,6 @@ const ZABBIX_LOGIN_URL = "http://192.168.126.134/zabbix/index.php";
 const URL_DASHBOARD = 'http://192.168.126.134/zabbix/zabbix.php?show=3&name=&severities%5B4%5D=4&severities%5B5%5D=5&inventory%5B0%5D%5Bfield%5D=type&inventory%5B0%5D%5Bvalue%5D=&evaltype=0&tags%5B0%5D%5Btag%5D=&tags%5B0%5D%5Boperator%5D=0&tags%5B0%5D%5Bvalue%5D=&show_tags=3&tag_name_format=0&tag_priority=&show_opdata=0&show_suppressed=1&unacknowledged=1&filter_name=&filter_show_counter=0&filter_custom_time=0&sort=clock&sortorder=DESC&age_state=0&compact_view=0&show_timeline=0&details=0&highlight_row=0&action=problem.view&groupids%5B%5D=174&groupids%5B%5D=177&groupids%5B%5D=178';
 const USERNAME = "altsecadmin";
 const PASSWORD = "Core2023";
-const { exec } = require('child_process');
 
 /**
  * Configurações do WhatsApp
@@ -131,7 +132,7 @@ async function checkZabbixConnection(browser) {
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
         enqueueMessage({ chatId: controleNumber, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        setTimeout(() => process.exit(), 3000);
+        setTimeout(() => client.destroy(), 3000);
         throw error;
     }
 }
@@ -258,14 +259,14 @@ async function processAlerts() {
     } finally {
         await browser.close();
         console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
-        setTimeout(() => process.exit(), 3000);
+        setTimeout(() => client.destroy(), 3000);
     }
 }
 
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     let cache = loadCache();
-    let cacheSet = new Set(cache);
+    var cacheSet = new Set(cache);
     await processAlerts();
 });
 

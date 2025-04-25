@@ -13,6 +13,7 @@ const path = require('path');
  * Define o caminho ao Auth
  */
 const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
+fs.mkdirSync(sessionDir, { recursive: true });
 
 /**
  * Configurações do Zabbix
@@ -27,8 +28,8 @@ const PASSWORD = "Core@2024";
 /**
  * Configurações do WhatsApp
  */
-const chatId = '120363395485533355@g.us'; // Grupo do cliente para envio de alertas
-const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em caso de massiva
+const chatId = '120363395485533355@g.us';
+const controleNumber = '120363395485533355@g.us';
 
 /**
  * Variáveis globais e cache
@@ -81,7 +82,7 @@ const client = new Client({
     }
 });
 
-client.on('qr', (qr) => {
+client.on('qr', qr => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
     qrcode.generate(qr, { small: true });
 });
@@ -129,11 +130,10 @@ async function checkZabbixConnection(browser) {
         return page;
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
-        const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
-        enqueueMessage({ chatId: controleNumber, message });
-        console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        setTimeout(() => process.exit(), 3000);
-        throw error;
+        enqueueMessage({ chatId: controleNumber, message: "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!" });
+        console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e encerrando cliente.');
+        client.destroy();
+        return null;
     }
 }
 
@@ -203,8 +203,7 @@ async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
-    const mensagem = `Um novo alerta foi enviado no grupo UP! E sua criticidade é ${alert.severity}`;
-    enqueueMessage({ chatId: controleNumber, message: mensagem });
+    enqueueMessage({ chatId: controleNumber, message: `Um novo alerta foi enviado no grupo UP! E sua criticidade é ${alert.severity}` });
     process.stdout.write('\x07');
 }
 
@@ -234,8 +233,8 @@ async function processAlerts() {
 
     try {
         const page = await checkZabbixConnection(browser);
+        if (!page) return;
 
-        // Extrai alertas de todas as fontes usando a mesma página
         const gerais = await viewAlertsGerais(page);
         const controlM = await viewAlertsControlM(page);
         const firewall = await viewAlertsFirewall(page);
@@ -252,60 +251,54 @@ async function processAlerts() {
 
         dashboards.forEach(d => {
             const totalAlerts = d.alerts.length;
-            const eligibleAlerts = d.alerts.filter(alert => {
+            const eligible = d.alerts.filter(alert => {
                 if (alert.severity.trim() === "Information") return false;
-                const durationMinutes = parseDurationToMinutes(alert.durationStr);
-                if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) return false;
-                const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-                if (cacheSet.has(uniqueKey)) return false;
-                return true;
+                const mins = parseDurationToMinutes(alert.durationStr);
+                if (mins <= MIN_DURATION || mins > MAX_DURATION) return false;
+                const key = `${alert.host}|${alert.problem}|${alert.startTime}`;
+                return !cacheSet.has(key);
             });
-            console.log(`🔵 Alertas novos elegíveis em ${d.name}: ${eligibleAlerts.length} (Total de alertas: ${totalAlerts})`);
+            console.log(`🔵 Novos elegíveis em ${d.name}: ${eligible.length} de ${totalAlerts}`);
         });
 
-        const allAlerts = [...gerais, ...controlM, ...firewall];
-
+        const all = [...gerais, ...controlM, ...firewall];
         let newAlerts = [];
-        for (let alert of allAlerts) {
-            const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-            if (cacheSet.has(uniqueKey)) continue;
-            if (alert.severity.trim() === "Information") {
-                cacheSet.add(uniqueKey);
+
+        for (let alert of all) {
+            const key = `${alert.host}|${alert.problem}|${alert.startTime}`;
+            if (cacheSet.has(key) || alert.severity.trim() === "Information") {
+                cacheSet.add(key);
                 continue;
             }
-            const durationMinutes = parseDurationToMinutes(alert.durationStr);
-            if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) continue;
-            newAlerts.push({ ...alert, uniqueKey });
+            const mins = parseDurationToMinutes(alert.durationStr);
+            if (mins <= MIN_DURATION || mins > MAX_DURATION) continue;
+            newAlerts.push({ ...alert, uniqueKey: key });
         }
 
-        console.log(`🟢 Total de alertas novos elegíveis (antes de remover duplicatas): ${newAlerts.length}`);
+        console.log(`🟢 Total novos antes de dedup: ${newAlerts.length}`);
 
-        const uniqueAlertsMap = {};
-        let duplicateDetected = false;
-
-        newAlerts.forEach(alert => {
-            const key = alert.uniqueKey;
-            if (uniqueAlertsMap[key]) {
-                uniqueAlertsMap[key].duplicateCount = (uniqueAlertsMap[key].duplicateCount || 1) + 1;
-                duplicateDetected = true;
-                console.warn(`Aviso: Duplicidade de alerta detectada para ${key}`);
+        const map = {};
+        let dup = false;
+        newAlerts.forEach(a => {
+            if (map[a.uniqueKey]) {
+                map[a.uniqueKey].count = (map[a.uniqueKey].count||1) + 1;
+                dup = true;
             } else {
-                uniqueAlertsMap[key] = alert;
+                map[a.uniqueKey] = a;
             }
         });
 
-        if (duplicateDetected) {
-            const message = "⚠ Detectado duplicidade dos alertas, realizado o envio singular. Verifique se houve algum problema";
-            enqueueMessage({ chatId: controleNumber, message });
+        if (dup) {
+            enqueueMessage({ chatId: controleNumber, message: "⚠ Detectada duplicidade de alertas; enviando singularmente." });
         }
 
-        const dedupedNewAlerts = Object.values(uniqueAlertsMap);
-        console.log(`🟢 Total de alertas novos elegíveis (após remoção de duplicatas): ${dedupedNewAlerts.length}`);
+        const deduped = Object.values(map);
+        console.log(`🟢 Total após dedup: ${deduped.length}`);
 
-        if (dedupedNewAlerts.length > 10) {
-            await sendMassiveMessage(controleNumber, dedupedNewAlerts.length);
+        if (deduped.length > 10) {
+            await sendMassiveMessage(controleNumber, deduped.length);
         } else {
-            for (let alert of dedupedNewAlerts) {
+            for (let alert of deduped) {
                 await sendAlertMessage(chatId, alert);
                 cacheSet.add(alert.uniqueKey);
             }
@@ -316,14 +309,19 @@ async function processAlerts() {
         console.error('Erro durante o processamento:', error);
     } finally {
         await browser.close();
-        console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
-        setTimeout(() => process.exit(), 3000);
+        console.log('🟨 Processamento de alertas concluído. Encerrando cliente.');
+        client.destroy();
     }
 }
 
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     await processAlerts();
+});
+
+client.on('disconnected', reason => {
+    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando...`);
+    client.initialize();
 });
 
 client.initialize();

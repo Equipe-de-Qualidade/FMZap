@@ -13,16 +13,17 @@ const path = require('path');
  * Define o caminho ao Auth
  */
 const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
+fs.mkdirSync(sessionDir, { recursive: true });
 
 /**
  * Configurações do Zabbix
-*/
+ */
 const ZABBIX_LOGIN_URL = "http://192.168.126.132/zabbix/index.php";
 const ZABBIX_DASHBOARD_URL = "http://192.168.126.132/zabbix/zabbix.php?action=dashboard.view&ddreset=1";
 const USERNAME = "altsecadmin";
 const PASSWORD = "Core@2024";
-const Grupo_UP = '120363395485533355@g.us';// Grupo_UP do grupo ou contato (certifique-se de que está correto)
-const INTERNAL_GRUPO = '120363395485533355@g.us';//Grupo interno para mensagens de erro
+const Grupo_UP = '120363395485533355@g.us';
+const INTERNAL_GRUPO = '120363395485533355@g.us';
 
 /**
  * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
@@ -34,7 +35,7 @@ if (os.platform() === 'linux') {
     browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 } else {
     console.log('Sistema operacional não suportado.');
-    process.exit();
+    client.destroy();
 }
 
 /**
@@ -52,6 +53,7 @@ async function startBrowser() {
         defaultViewport: null
     });
 }
+
 /**
  * Função para envio de mensagens
  */
@@ -60,6 +62,7 @@ function enqueueMessage({ chatId, message }) {
         .then(() => console.log(`Mensagem enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
+
 /**
  * Função para enviar mensagem ao WhatsApp
  */
@@ -88,8 +91,8 @@ async function enviarMensagemSemMedia(message, tentativas = 3) {
             return;
         } catch (error) {
             console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
-            const message = "⚠️ Ocorreu um erro ao enviar a mensagem. Verifique o sistema.";
-            enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+            const messageErro = "⚠️ Ocorreu um erro ao enviar a mensagem. Verifique o sistema.";
+            enqueueMessage({ chatId: INTERNAL_GRUPO, message: messageErro });
             await new Promise(resolve => setTimeout(resolve, 3000));
         }
     }
@@ -120,7 +123,7 @@ async function checkZabbixConnection() {
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
         enqueueMessage({ chatId: INTERNAL_GRUPO, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        setTimeout(() => process.exit(), 3000);
+        setTimeout(() => client.destroy(), 3000);
         return false;
     }
 }
@@ -203,7 +206,6 @@ const client = new Client({
     }
 });
 
-
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
     qrcode.generate(qr, { small: true });
@@ -218,7 +220,6 @@ client.on('ready', async () => {
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
         setTimeout(async () => {
             await client.destroy();
-            process.exit(0);
         }, 2000);
     }, 5000);
 });
