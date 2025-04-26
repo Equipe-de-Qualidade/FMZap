@@ -210,7 +210,7 @@ async function sendMassiveMessage(controleNumber, count) {
 /**
  * Função principal para processamento dos alertas
  */
-async function processAlerts() {
+async function processAlerts(cacheSet) {
     const browser = await puppeteer.launch({
         headless: true,
         args: [
@@ -232,7 +232,7 @@ async function processAlerts() {
             const durationMinutes = parseDurationToMinutes(alert.durationStr);
             if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) return false;
             const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-            if (cacheSet.has(uniqueKey)) return false;
+            if (cacheSet.has(uniqueKey)) return false; // Usando o cacheSet passado como parâmetro
             return true;
         });
         console.log(`🔵 Alertas novos elegíveis: ${eligibleAlerts.length} (Total de alertas: ${totalAlerts})`);
@@ -249,11 +249,11 @@ async function processAlerts() {
         } else {
             for (let alert of newAlerts) {
                 await sendAlertMessage(chatId, alert);
-                cacheSet.add(alert.uniqueKey);
+                cacheSet.add(alert.uniqueKey); // Atualizando o cacheSet
             }
         }
 
-        saveCache(Array.from(cacheSet));
+        saveCache(Array.from(cacheSet)); // Salvando o cache atualizado
     } catch (error) {
         console.error('Erro durante o processamento:', error);
     } finally {
@@ -266,8 +266,8 @@ async function processAlerts() {
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     let cache = loadCache();
-    var cacheSet = new Set(cache);
-    await processAlerts();
+    let cacheSet = new Set(cache); // Usando 'let' em vez de 'var' (recomendado)
+    await processAlerts(cacheSet); // Passando cacheSet como parâmetro
 });
 
 client.initialize();
