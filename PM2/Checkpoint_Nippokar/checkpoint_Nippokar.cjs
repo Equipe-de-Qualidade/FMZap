@@ -26,13 +26,13 @@ const Grupo_NIPPO = '120363395485533355@g.us';    // Grupo_NIPPO para alertas
 
 /**
  * Função para envio de mensagens
- */
+ 
 function enqueueMessage({ chatId, message }) {
     client.sendMessage(chatId, message)
         .then(() => console.log(`Mensagem enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
-
+*/
 /**
  * Inicialização do Browser
  */
