@@ -234,8 +234,13 @@ async function checkpointZabbix() {
 
 
 client.on('disconnected', reason => {
-    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
+    console.log('Desconectado:', reason);
     client.initialize();
 });
+
+client.on('auth_failure', msg => {
+    console.error('Falha na autenticação:', msg);
+});
+
 
 client.initialize();
