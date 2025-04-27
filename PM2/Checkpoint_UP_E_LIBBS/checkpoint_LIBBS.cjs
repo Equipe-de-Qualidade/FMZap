@@ -96,7 +96,7 @@ async function checkLIBBSCheckpointAndSend() {
         // Envia para o grupo principal apenas se tudo der certo
         const media = await MessageMedia.fromFilePath(LIBBS_IMG_PATH);
         await client.sendMessage(LIBBS_CHAT_ID, media, {
-            caption: `✅ Checkpoint ${new Date().toLocaleTimeString()} - AWS LIBBS`
+            caption: `✅ Checkpoint ${new Date().toLocaleTimeString()}`
         });
 
     } catch (error) {
