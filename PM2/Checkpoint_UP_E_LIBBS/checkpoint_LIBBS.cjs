@@ -47,41 +47,28 @@ async function handleError(error, context = '') {
     }
 }
 /**
- * Login no AWS
+ * Realiza o login na LIBBS utilizando a nova experiência.
  */
 async function loginLIBBS(page) {
     try {
-        console.log('🔑 Iniciando login no AWS...');
-        
-        // Espera pelos campos de login com timeout aumentado
-        await page.waitForSelector('#username', { timeout: 60000 });
+        await page.waitForSelector('#account', { timeout: 20000 });
+        await page.type('#account', LIBBS_ACCOUNT_ID);
+
+        await page.waitForSelector('#username', { timeout: 20000 });
         await page.type('#username', LIBBS_USERNAME);
-        
-        await page.waitForSelector('#password', { timeout: 60000 });
+
+        await page.waitForSelector('#password', { timeout: 20000 });
         await page.type('#password', LIBBS_PASSWORD);
-        
-        // Clica no botão de sign-in (seletor atualizado)
-        await page.waitForSelector('#signin_button', { timeout: 60000 });
-        await Promise.all([
-            page.click('#signin_button'),
-            page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 90000 })
-        ]);
-        
-        console.log('✅ Credenciais submetidas. Verificando login...');
-        
-        // Verificação mais robusta do login bem-sucedido
-        await page.waitForFunction(() => {
-            return window.location.href.includes('console.aws.amazon.com') || 
-                   document.querySelector('[data-testid="awsc-nav-account-menu-button"]');
-        }, { timeout: 90000 });
-        
-        console.log('✅ Login no AWS realizado com sucesso');
+
+        await page.waitForSelector('#signin_button', { timeout: 20000 });
+        await page.click('#signin_button');
+
+        await page.waitForFunction(() => window.location.href.includes("console.aws.amazon.com"), { timeout: 30000 });
+
+        console.log("Login na LIBBS realizado com sucesso");
         return true;
-        
     } catch (error) {
-        console.error('❌ Falha no login:', error);
-        await page.screenshot({ path: 'error_login.png' });
-        await handleError(error, 'LOGIN AWS');
+        console.error("Falha no login da LIBBS:", error);
         return false;
     }
 }
