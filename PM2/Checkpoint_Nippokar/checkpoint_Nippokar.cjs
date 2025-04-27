@@ -24,10 +24,22 @@ const PASSWORD = "Core2023";
 const INTERNAL_GRUPO = '120363395485533355@g.us'; // Grupo interno para mensagens de erro
 const Grupo_NIPPO = '120363395485533355@g.us';    // Grupo_NIPPO para alertas
 
-client.on('qr', qr => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
-    qrcode.generate(qr, { small: true });
+/**
+ * Inicializando o cliente do WhatsApp Web
+ */
+const client = new Client({
+    authStrategy: new LocalAuth({ dataPath: sessionDir }),
+    puppeteer: {
+        headless: true,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--window-size=1920,1080'
+        ],
+        defaultViewport: null
+    }
 });
+
 
 client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
@@ -39,6 +51,10 @@ client.on('ready', async () => {
     }, 5000);
 });
 
+client.on('qr', qr => {
+    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
+    qrcode.generate(qr, { small: true });
+});
 /**
  * Função para envio de mensagens
 */
@@ -215,21 +231,6 @@ async function checkpointZabbix() {
     }
 }
 
-/**
- * Inicializando o cliente do WhatsApp Web
- */
-const client = new Client({
-    authStrategy: new LocalAuth({ dataPath: sessionDir }),
-    puppeteer: {
-        headless: true,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
-        ],
-        defaultViewport: null
-    }
-});
 
 
 client.on('disconnected', reason => {
