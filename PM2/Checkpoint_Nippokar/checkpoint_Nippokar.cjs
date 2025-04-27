@@ -32,7 +32,6 @@ const client = new Client({
     }
 });
 
-// Agora os event listeners
 client.on('qr', qr => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
     qrcode.generate(qr, { small: true });
@@ -48,6 +47,12 @@ client.on('ready', async () => {
         await enviarMensagemSemMedia("⚠️ Falha crítica no bot. Verifique os logs.");
     }
 });
+
+client.on('disconnected', reason => {
+    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando...`);
+    client.initialize();
+});
+
 
 client.on('disconnected', reason => {
     console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando...`);
@@ -125,7 +130,6 @@ async function checkpointZabbix() {
         if (browser) await browser.close();
     }
 }
-
 // Inicializa o cliente
 client.initialize().catch(err => {
     console.error('Falha ao iniciar cliente:', err);
