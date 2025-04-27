@@ -17,7 +17,7 @@ fs.mkdirSync(sessionDir, { recursive: true });
 
 /**
  * Configurações do Zabbix
- */
+*/
 const ZABBIX_LOGIN_URL = "http://192.168.126.134/zabbix/index.php";
 const ZABBIX_DASHBOARD_URL = "http://192.168.126.134/zabbix/zabbix.php?show=3&name=&severities%5B4%5D=4&severities%5B5%5D=5&inventory%5B0%5D%5Bfield%5D=type&inventory%5B0%5D%5Bvalue%5D=&evaltype=0&tags%5B0%5D%5Btag%5D=&tags%5B0%5D%5Boperator%5D=0&tags%5B0%5D%5Bvalue%5D=&show_tags=3&tag_name_format=0&tag_priority=&show_opdata=0&show_suppressed=1&unacknowledged=1&filter_name=&filter_show_counter=0&filter_custom_time=0&sort=clock&sortorder=DESC&age_state=0&compact_view=0&show_timeline=0&details=0&highlight_row=0&action=problem.view&groupids%5B%5D=174&groupids%5B%5D=177&groupids%5B%5D=178";
 const USERNAME = "altsecadmin";
@@ -27,7 +27,7 @@ const Grupo_NIPPO = '120363395485533355@g.us';    // Grupo_NIPPO para alertas
 
 /**
  * Inicialização do Browser
- */
+*/
 async function startBrowser() {
     return await puppeteer.launch({
         headless: true,
@@ -40,6 +40,41 @@ async function startBrowser() {
     });
 }
 
+const client = new Client({
+    authStrategy: new LocalAuth({ dataPath: sessionDir }),
+    puppeteer: {
+        headless: true,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--window-size=1920,1080'
+        ],
+        defaultViewport: null
+    }
+});
+
+client.on('qr', (qr) => {
+    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
+    qrcode.generate(qr, { small: true });
+});
+
+client.on('ready', async () => {
+    console.log('⭐ Cliente autenticado com sucesso!');
+    console.log('🟩 Inicializando o bot...');
+    setTimeout(async () => {
+        console.log('🟩 Iniciando o checkpoint da UP Brasil...');
+        await checkpointZabbix();
+        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
+        setTimeout(async () => {
+            await client.destroy();
+        }, 2000);
+    }, 5000);
+});
+
+client.on('disconnected', (reason) => {
+    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
+    client.initialize();
+});
 /**
  * Função para envio de mensagens
  */
@@ -178,40 +213,5 @@ async function checkpointZabbix() {
 /**
  * Inicializando o cliente do WhatsApp Web
  */
-const client = new Client({
-    authStrategy: new LocalAuth({ dataPath: sessionDir }),
-    puppeteer: {
-        headless: true,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
-        ],
-        defaultViewport: null
-    }
-});
-
-client.on('qr', (qr) => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
-    qrcode.generate(qr, { small: true });
-});
-
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    setTimeout(async () => {
-        console.log('🟩 Iniciando o checkpoint da UP Brasil...');
-        await checkpointZabbix();
-        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-        setTimeout(async () => {
-            await client.destroy();
-        }, 2000);
-    }, 5000);
-});
-
-client.on('disconnected', (reason) => {
-    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
-    client.initialize();
-});
 
 client.initialize();
