@@ -1,13 +1,35 @@
+/**
+ * APIs importadas para a execução do código
+ */
 require('module').globalPaths.push('../../node_modules');
 const qrcode = require('qrcode-terminal');
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
+const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 
-// Configurações de caminho
+/**
+ * Define o caminho do Auth duas pastas acima
+ */
 const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
-fs.mkdirSync(sessionDir, { recursive: true });
+fs.mkdirSync(sessionDir, { recursive: true });   // <-- garante a pasta
+
+/**
+ * Inicializando o cliente do WhatsApp Web
+ */
+const client = new Client({
+    authStrategy: new LocalAuth({ dataPath: sessionDir }),
+    puppeteer: {
+        headless: true,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--window-size=1920,1080'
+        ],
+        defaultViewport: null
+    }
+});
 
 /**
  * Configurações específicas da LIBBS
@@ -21,31 +43,13 @@ const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
 const LIBBS_CHAT_ID = '120363395485533355@g.us';
 const INTERNAL_GRUPO = '120363395485533355@g.us';
 
-// Configuração do cliente WhatsApp
-const client = new Client({
-    authStrategy: new LocalAuth({ dataPath: sessionDir }),
-    puppeteer: {
-        headless: 'new',
-        args: ['--no-sandbox', '--disable-setuid-sandbox']
-    }
-});
-
-// Função para enviar mensagens de erro apenas para o grupo interno
-async function handleError(error, context = '') {
-    console.error(`❌ [ERRO ${context}]`, error);
-    
-    const errorMessage = `❌ [ERRO LIBBS] ${context}\n${error.message}\n\n${error.stack || ''}`;
-    
-    if (client.info) {
-        await client.sendMessage(INTERNAL_GRUPO, errorMessage)
-            .catch(e => console.error('Falha ao enviar mensagem de erro:', e));
-    }
-
-    // Tira screenshot se possível
-    if (error.page && !error.page.isClosed()) {
-        await error.page.screenshot({ path: `error_${context}.png` });
-    }
+/**
+ * Função auxiliar para aguardar um determinado tempo (em ms)
+ */
+function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
 }
+
 /**
  * Realiza o login na LIBBS utilizando a nova experiência.
  */
@@ -73,51 +77,151 @@ async function loginLIBBS(page) {
     }
 }
 
-// Fluxo principal
+/**
+ * Função para envio de mensagens
+ */
+function enqueueMessage({ chatId, message }) {
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
+
+/**
+ * Fluxo principal para capturar o checkpoint da LIBBS e enviar a imagem via WhatsApp.
+ */
 async function checkLIBBSCheckpointAndSend() {
-    let browser;
-    let page;
+    const browser = await puppeteer.launch({
+        headless: true,
+        defaultViewport: null,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--window-size=1920,1080',
+            '--disable-infobars',
+            '--disable-blink-features=AutomationControlled'
+        ]
+    });
+
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1920, height: 1080 });
 
     try {
-        browser = await puppeteer.launch();
-        page = await browser.newPage();
-        await page.setDefaultNavigationTimeout(60000);
-
-        // Tentativa de login
         const response = await page.goto(LIBBS_SIGNIN_URL, { waitUntil: 'networkidle2' });
-        if (!response?.ok()) {
-            throw new Error(`Falha ao carregar página (status: ${response?.status()})`);
+        if (!response || !response.ok()) {
+            console.error("❌ Erro ao conectar na AWS");
+            throw new Error("Erro ao conectar na AWS");
         }
 
-        if (!await loginLIBBS(page)) {
-            return; // Erro já tratado
+        await wait(10000);
+        const loggedIn = await loginLIBBS(page);
+
+        if (!loggedIn) {
+            console.error("Não foi possível logar na LIBBS. Abortando checkpoint.");
+            const message = `❌ Não foi possível logar na LIBBS. Abortando checkpoint.`;
+            enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+            return;
         }
 
-        // Operações após login
+        await wait(10000);
         await page.goto(LIBBS_TARGET_URL, { waitUntil: 'networkidle2' });
-        await page.screenshot({ path: LIBBS_IMG_PATH, fullPage: true });
+        await wait(10000);
 
-        // Envia para o grupo principal apenas se tudo der certo
-        const media = await MessageMedia.fromFilePath(LIBBS_IMG_PATH);
-        await client.sendMessage(LIBBS_CHAT_ID, media, {
-            caption: `✅ Checkpoint ${new Date().toLocaleTimeString()}`
+        await page.evaluate(() => {
+            document.body.style.zoom = '75%';
         });
+        await wait(2000);
+        await acceptCookiesIfPresent(page);
+
+        const imgDir = path.dirname(LIBBS_IMG_PATH);
+        if (!fs.existsSync(imgDir)) {
+            fs.mkdirSync(imgDir, { recursive: true });
+        }
+
+        await page.screenshot({ path: LIBBS_IMG_PATH, fullPage: true });
+        console.log(`✅ Checkpoint salvo em: ${LIBBS_IMG_PATH}`);
+        await sendImageToWhatsAppLIBBS();
 
     } catch (error) {
-        error.page = page;
-        await handleError(error, 'CHECKPOINT');
+        console.error("Erro ao capturar checkpoint na LIBBS:", error);
+        const message = `❌ Erro ao capturar checkpoint na LIBBS: ${error.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
     } finally {
-        if (browser) await browser.close().catch(console.error);
+        await browser.close();
     }
 }
 
-// Eventos do cliente
-client.on('qr', qr => qrcode.generate(qr, { small: true }));
-client.on('ready', () => checkLIBBSCheckpointAndSend());
-client.on('disconnected', reason => handleError(new Error(`Desconectado: ${reason}`), 'WHATSAPP'));
-client.on('auth_failure', msg => handleError(new Error(`Falha auth: ${msg}`), 'WHATSAPP'));
+/**
+ * Verifica se o botão "Accept all cookies" está presente e clica nele.
+ */
+async function acceptCookiesIfPresent(page) {
+    try {
+        await page.waitForSelector('[data-id="awsccc-cb-btn-accept"]', { timeout: 5000 });
+        await page.evaluate(() => {
+            const btn = document.querySelector('[data-id="awsccc-cb-btn-accept"]');
+            if (btn) {
+                btn.scrollIntoView();
+                btn.click();
+            }
+        });
+        console.log("Botão de Accept Cookies encontrado e clicado.");
+        await wait(2000);
+    } catch (error) {
+        console.log("Botão de Accept Cookies não encontrado ou ocorreu erro:", error);
+        const message = `⚠️ Botão de Accept Cookies não encontrado ou ocorreu erro: ${error.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+    }
+}
+
+/**
+ * Envia a imagem do checkpoint da LIBBS para o grupo do WhatsApp.
+ */
+async function sendImageToWhatsAppLIBBS() {
+    console.log(`Preparando para enviar checkpoint da LIBBS para o grupo ${LIBBS_CHAT_ID}`);
+    if (!fs.existsSync(LIBBS_IMG_PATH)) {
+        console.log('❌ Arquivo de imagem não encontrado!');
+        return;
+    }
+
+    try {
+        const media = MessageMedia.fromFilePath(LIBBS_IMG_PATH);
+        const dataHora = new Date().toLocaleTimeString('pt-br', {
+            timeZone: "America/Sao_Paulo",
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        });
+
+        const mensagem = `Checkpoint ${dataHora} - AWS\n\nEquipe BOC`;
+        console.log('Enviando imagem e mensagem...');
+        await client.sendMessage(LIBBS_CHAT_ID, media, { caption: mensagem });
+        console.log(`✅ Checkpoint da LIBBS enviado com sucesso para ${LIBBS_CHAT_ID}!`);
+
+        await wait(3000);
+        await client.destroy();
+
+    } catch (err) {
+        console.error('❌ Erro ao enviar imagem:', err);
+        const message = `❌ Erro ao enviar imagem do checkpoint da LIBBS: ${err.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+    }
+}
+
+client.on('qr', (qr) => {
+    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
+    qrcode.generate(qr, { small: true });
+});
+
+client.on('ready', async () => {
+    console.log('⭐ Cliente autenticado com sucesso!');
+    console.log('🟩 Inicializando o bot...');
+    setTimeout(() => {
+        console.log('🟩 Iniciando o checkpoint da LIBBS...');
+        checkLIBBSCheckpointAndSend();
+    }, 5000);
+});
+
+client.on('disconnected', (reason) => {
+    console.log(`⚠️ Cliente desconectado: ${reason}.`);
+});
 
 client.initialize();
-
-// Tratamento global de erros
-process.on('unhandledRejection', error => handleError(error, 'UNHANDLED'));
