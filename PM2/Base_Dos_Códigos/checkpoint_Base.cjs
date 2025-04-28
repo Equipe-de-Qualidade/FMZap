@@ -27,11 +27,25 @@ const Grupo_do_cliente = '120363395485533355@g.us';
 const INTERNAL_GRUPO = '120363395485533355@g.us';
 
 /**
+ * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
+ */
+let browserGC;
+if (os.platform() === 'linux') {
+    browserGC = '/usr/bin/google-chrome';
+} else if (os.platform() === 'win32') {
+    browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+} else {
+    console.log('Sistema operacional não suportado.');
+    process.exit();
+}
+
+/**
  * Inicialização do Browser
  */
 async function startBrowser() {
     return await puppeteer.launch({
         headless: true,
+        executablePath: browserGC,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -41,12 +55,21 @@ async function startBrowser() {
     });
 }
 /**
+ * Função para envio de mensagens
+ */
+function enqueueMessage({ chatId, message }) {
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
+/**
  * Inicializando o cliente do WhatsApp Web
  */
 const client = new Client({
     authStrategy: new LocalAuth({ dataPath: sessionDir }),
     puppeteer: {
         headless: true,
+        executablePath: browserGC,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -55,6 +78,7 @@ const client = new Client({
         defaultViewport: null
     }
 });
+
 
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
@@ -70,6 +94,7 @@ client.on('ready', async () => {
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
         setTimeout(async () => {
             await client.destroy();
+            process.exit(0);
         }, 2000);
     }, 5000);
 });
@@ -78,15 +103,6 @@ client.on('disconnected', (reason) => {
     console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
     client.initialize();
 });
-/**
- * Função para envio de mensagens
- */
-function enqueueMessage({ chatId, message }) {
-    client.sendMessage(chatId, message)
-        .then(() => console.log(`Mensagem enviada para ${chatId}`))
-        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
-}
-
 /**
  * Função para enviar mensagem ao WhatsApp
  */
@@ -144,7 +160,7 @@ async function checkZabbixConnection() {
         return true;
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
-        const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
+        const message = `⚠ Houve problemas ao tentar conectar no Zabbix da ${nome_cliente} (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista`;
         enqueueMessage({ chatId: INTERNAL_GRUPO, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
         setTimeout(() => client.destroy(), 3000);

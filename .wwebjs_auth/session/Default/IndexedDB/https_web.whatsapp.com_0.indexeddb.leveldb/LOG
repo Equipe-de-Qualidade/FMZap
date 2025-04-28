@@ -1,35 +1,19 @@
-2025/04/27-23:27:17.093 25f9 Reusing MANIFEST /home/matheus/Documentos/Projetos/FMZap/.wwebjs_auth/session/Default/IndexedDB/https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
-2025/04/27-23:27:17.094 25f9 Recovering log #79
-2025/04/27-23:27:17.251 25f9 Reusing old log /home/matheus/Documentos/Projetos/FMZap/.wwebjs_auth/session/Default/IndexedDB/https_web.whatsapp.com_0.indexeddb.leveldb/000079.log 
-2025/04/27-23:27:17.251 25f9 Delete type=2 #73
-2025/04/27-23:27:17.251 25f9 Delete type=2 #78
-2025/04/27-23:27:17.251 25f9 Delete type=2 #80
-2025/04/27-23:27:17.251 25f9 Delete type=2 #77
-2025/04/27-23:27:17.251 25f9 Delete type=2 #76
-2025/04/27-23:27:19.522 25fa Level-0 table #87: started
-2025/04/27-23:27:19.543 25fa Level-0 table #87: 545714 bytes OK
-2025/04/27-23:27:19.545 25fa Delete type=0 #79
-2025/04/27-23:27:19.545 25fa Manual compaction at level-0 from '\x00\x18\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00\x19\x00\x00\x00' @ 0 : 0; will stop at (end)
-2025/04/27-23:27:19.556 25f1 Level-0 table #89: started
-2025/04/27-23:27:19.557 25f1 Level-0 table #89: 447 bytes OK
-2025/04/27-23:27:19.559 25f1 Delete type=0 #86
-2025/04/27-23:27:19.559 25f1 Manual compaction at level-0 from '\x00\x19\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00\x1a\x00\x00\x00' @ 0 : 0; will stop at '\x00\x19\x00\x00\x05' @ 439602 : 0
-2025/04/27-23:27:19.559 25f1 Compacting 1@0 + 1@1 files
-2025/04/27-23:27:19.592 25f1 Generated table #90@0: 17686 keys, 273613 bytes
-2025/04/27-23:27:19.592 25f1 Compacted 1@0 + 1@1 files => 273613 bytes
-2025/04/27-23:27:19.595 25f1 compacted to: files[ 0 1 4 0 0 0 0 ]
-2025/04/27-23:27:19.596 25f1 Delete type=2 #89
-2025/04/27-23:27:19.596 25f1 Manual compaction at level-0 from '\x00\x19\x00\x00\x05' @ 439602 : 0 .. '\x00\x1a\x00\x00\x00' @ 0 : 0; will stop at (end)
-2025/04/27-23:27:23.598 25f9 Compacting 1@1 + 4@2 files
-2025/04/27-23:27:23.785 25f9 Generated table #91@1: 41458 keys, 2212545 bytes
-2025/04/27-23:27:23.835 25f9 Generated table #92@1: 4383 keys, 2160940 bytes
-2025/04/27-23:27:23.951 25f9 Generated table #93@1: 32684 keys, 2226040 bytes
-2025/04/27-23:27:23.974 25f9 Generated table #94@1: 14815 keys, 339744 bytes
-2025/04/27-23:27:23.974 25f9 Compacted 1@1 + 4@2 files => 6939269 bytes
-2025/04/27-23:27:23.975 25f9 compacted to: files[ 0 0 4 0 0 0 0 ]
-2025/04/27-23:27:23.976 25f9 Delete type=2 #84
-2025/04/27-23:27:23.976 25f9 Delete type=2 #90
-2025/04/27-23:27:23.976 25f9 Delete type=2 #87
-2025/04/27-23:27:23.976 25f9 Delete type=2 #81
-2025/04/27-23:27:23.976 25f9 Delete type=2 #83
-2025/04/27-23:27:23.976 25f9 Delete type=2 #82
+2025/04/28-02:21:28.417 4237 Reusing MANIFEST /home/matheus/Documentos/Projetos/FMZap/.wwebjs_auth/session/Default/IndexedDB/https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2025/04/28-02:21:28.418 4237 Recovering log #96
+2025/04/28-02:21:28.458 4237 Reusing old log /home/matheus/Documentos/Projetos/FMZap/.wwebjs_auth/session/Default/IndexedDB/https_web.whatsapp.com_0.indexeddb.leveldb/000096.log 
+2025/04/28-02:21:30.313 4237 Level-0 table #104: started
+2025/04/28-02:21:30.328 4237 Level-0 table #104: 573489 bytes OK
+2025/04/28-02:21:30.330 4237 Delete type=0 #96
+2025/04/28-02:21:30.330 4237 Manual compaction at level-0 from '\x00\x1c\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00\x1d\x00\x00\x00' @ 0 : 0; will stop at (end)
+2025/04/28-02:21:32.878 4238 Compacting 1@1 + 4@2 files
+2025/04/28-02:21:32.966 4238 Generated table #105@1: 44053 keys, 2214361 bytes
+2025/04/28-02:21:33.026 4238 Generated table #106@1: 6371 keys, 2159261 bytes
+2025/04/28-02:21:33.097 4238 Generated table #107@1: 30281 keys, 2226001 bytes
+2025/04/28-02:21:33.134 4238 Generated table #108@1: 23393 keys, 762381 bytes
+2025/04/28-02:21:33.134 4238 Compacted 1@1 + 4@2 files => 7362004 bytes
+2025/04/28-02:21:33.139 4238 compacted to: files[ 0 0 4 0 0 0 0 ]
+2025/04/28-02:21:33.139 4238 Delete type=2 #98
+2025/04/28-02:21:33.139 4238 Delete type=2 #101
+2025/04/28-02:21:33.140 4238 Delete type=2 #100
+2025/04/28-02:21:33.140 4238 Delete type=2 #99
+2025/04/28-02:21:33.140 4238 Delete type=2 #104
