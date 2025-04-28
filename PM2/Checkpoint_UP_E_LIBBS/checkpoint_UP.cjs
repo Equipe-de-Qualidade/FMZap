@@ -26,25 +26,11 @@ const Grupo_UP = '120363395485533355@g.us';
 const INTERNAL_GRUPO = '120363395485533355@g.us';
 
 /**
- * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
- */
-let browserGC;
-if (os.platform() === 'linux') {
-    browserGC = '/usr/bin/google-chrome';
-} else if (os.platform() === 'win32') {
-    browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-} else {
-    console.log('Sistema operacional não suportado.');
-    client.destroy();
-}
-
-/**
  * Inicialização do Browser
  */
 async function startBrowser() {
     return await puppeteer.launch({
         headless: true,
-        executablePath: browserGC,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -53,7 +39,44 @@ async function startBrowser() {
         defaultViewport: null
     });
 }
+/**
+ * Inicializando o cliente do WhatsApp Web
+ */
+const client = new Client({
+    authStrategy: new LocalAuth({ dataPath: sessionDir }),
+    puppeteer: {
+        headless: true,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--window-size=1920,1080'
+        ],
+        defaultViewport: null
+    }
+});
 
+client.on('qr', (qr) => {
+    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
+    qrcode.generate(qr, { small: true });
+});
+
+client.on('ready', async () => {
+    console.log('⭐ Cliente autenticado com sucesso!');
+    console.log('🟩 Inicializando o bot...');
+    setTimeout(async () => {
+        console.log('🟩 Iniciando o checkpoint da UP Brasil...');
+        await checkpointZabbix();
+        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
+        setTimeout(async () => {
+            await client.destroy();
+        }, 2000);
+    }, 5000);
+});
+
+client.on('disconnected', (reason) => {
+    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
+    client.initialize();
+});
 /**
  * Função para envio de mensagens
  */
@@ -189,44 +212,6 @@ async function checkpointZabbix() {
     }
 }
 
-/**
- * Inicializando o cliente do WhatsApp Web
- */
-const client = new Client({
-    authStrategy: new LocalAuth({ dataPath: sessionDir }),
-    puppeteer: {
-        headless: true,
-        executablePath: browserGC,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
-        ],
-        defaultViewport: null
-    }
-});
 
-client.on('qr', (qr) => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
-    qrcode.generate(qr, { small: true });
-});
-
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    setTimeout(async () => {
-        console.log('🟩 Iniciando o checkpoint da UP Brasil...');
-        await checkpointZabbix();
-        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-        setTimeout(async () => {
-            await client.destroy();
-        }, 2000);
-    }, 5000);
-});
-
-client.on('disconnected', (reason) => {
-    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
-    client.initialize();
-});
 
 client.initialize();

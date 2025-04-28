@@ -31,6 +31,20 @@ const client = new Client({
     }
 });
 
+client.on('ready', async () => {
+    console.log('⭐ Cliente autenticado com sucesso!');
+    console.log('🟩 Inicializando o bot...');
+    setTimeout(() => {
+        console.log('🟩 Iniciando o checkpoint da LIBBS...');
+        checkLIBBSCheckpointAndSend();
+    }, 5000);
+});
+client.on('qr', (qr) => {
+    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
+    qrcode.generate(qr, { small: true });
+});
+
+
 /**
  * Configurações específicas da LIBBS
  */
@@ -55,16 +69,16 @@ function wait(ms) {
  */
 async function loginLIBBS(page) {
     try {
-        await page.waitForSelector('#account', { timeout: 20000 });
+        await page.waitForSelector('#account', { timeout: 30000 });
         await page.type('#account', LIBBS_ACCOUNT_ID);
 
-        await page.waitForSelector('#username', { timeout: 20000 });
+        await page.waitForSelector('#username', { timeout: 30000 });
         await page.type('#username', LIBBS_USERNAME);
 
-        await page.waitForSelector('#password', { timeout: 20000 });
+        await page.waitForSelector('#password', { timeout: 30000 });
         await page.type('#password', LIBBS_PASSWORD);
 
-        await page.waitForSelector('#signin_button', { timeout: 20000 });
+        await page.waitForSelector('#signin_button', { timeout: 30000 });
         await page.click('#signin_button');
 
         await page.waitForFunction(() => window.location.href.includes("console.aws.amazon.com"), { timeout: 30000 });
@@ -206,19 +220,7 @@ async function sendImageToWhatsAppLIBBS() {
     }
 }
 
-client.on('qr', (qr) => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
-    qrcode.generate(qr, { small: true });
-});
 
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    setTimeout(() => {
-        console.log('🟩 Iniciando o checkpoint da LIBBS...');
-        checkLIBBSCheckpointAndSend();
-    }, 5000);
-});
 
 client.on('disconnected', (reason) => {
     console.log(`⚠️ Cliente desconectado: ${reason}.`);
