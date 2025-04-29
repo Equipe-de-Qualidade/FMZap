@@ -2,12 +2,19 @@
  * APIs importadas para a execução do código
  */
 require('module').globalPaths.push('../../node_modules');
+const qrcode = require('qrcode-terminal');
+const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
-const http = require('http');
+
+/**
+ * Define o caminho ao Auth
+ */
+const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
+fs.mkdirSync(sessionDir, { recursive: true });
 
 /**
  * Configurações do Zabbix
@@ -29,54 +36,6 @@ const controleNumber = '120363395485533355@g.us'; // Grupo interno para aviso em
 let cacheFile = path.join(__dirname, 'cache_UP.json');
 const MIN_DURATION = 1; // minutos
 const MAX_DURATION = 7; // minutos
-
-/**
- * Função para enviar mensagem para a API WhatsApp
- */
-async function enviarParaApi(data) {
-    return new Promise((resolve, reject) => {
-        const jsonData = JSON.stringify(data);
-        
-        const options = {
-            hostname: 'localhost',
-            port: 3000,
-            path: '/',
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(jsonData)
-            }
-        };
-        
-        const req = http.request(options, (res) => {
-            let responseData = '';
-            
-            res.on('data', (chunk) => {
-                responseData += chunk;
-            });
-            
-            res.on('end', () => {
-                try {
-                    const response = JSON.parse(responseData);
-                    if (response.success) {
-                        resolve(response);
-                    } else {
-                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
-                    }
-                } catch (error) {
-                    reject(error);
-                }
-            });
-        });
-        
-        req.on('error', (error) => {
-            reject(error);
-        });
-        
-        req.write(jsonData);
-        req.end();
-    });
-}
 
 /**
  * Função para carregar o cache de alertas já enviados
@@ -107,16 +66,33 @@ function saveCache(cache) {
 }
 
 /**
+ * Inicialização do Cliente WhatsApp
+ */
+const client = new Client({
+    authStrategy: new LocalAuth({ dataPath: sessionDir }),
+    puppeteer: {
+        headless: true,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--window-size=1920,1080'
+        ],
+        defaultViewport: null
+    }
+});
+
+client.on('qr', (qr) => {
+    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
+    qrcode.generate(qr, { small: true });
+});
+
+/**
  * Função para envio de mensagens
  */
 function enqueueMessage({ chatId, message }) {
-    enviarParaApi({
-        groupId: chatId,
-        message: message,
-        tipo: 2
-    })
-    .then(() => console.log(`Mensagem enviada para ${chatId}`))
-    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
 
 /**
@@ -156,6 +132,7 @@ async function checkZabbixConnection(browser) {
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
         enqueueMessage({ chatId: controleNumber, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
+        setTimeout(() => client.destroy(), 3000);
         throw error;
     }
 }
@@ -233,7 +210,7 @@ async function sendMassiveMessage(controleNumber, count) {
 /**
  * Função principal para processamento dos alertas
  */
-async function processAlerts() {
+async function processAlerts(cacheSet) {
     const browser = await puppeteer.launch({
         headless: true,
         args: [
@@ -245,9 +222,6 @@ async function processAlerts() {
     });
 
     try {
-        let cache = loadCache();
-        let cacheSet = new Set(cache);
-        
         const page = await checkZabbixConnection(browser);
         const alerts = await viewAlerts(page);
 
@@ -258,7 +232,7 @@ async function processAlerts() {
             const durationMinutes = parseDurationToMinutes(alert.durationStr);
             if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) return false;
             const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-            if (cacheSet.has(uniqueKey)) return false;
+            if (cacheSet.has(uniqueKey)) return false; // Usando o cacheSet passado como parâmetro
             return true;
         });
         console.log(`🔵 Alertas novos elegíveis: ${eligibleAlerts.length} (Total de alertas: ${totalAlerts})`);
@@ -275,25 +249,25 @@ async function processAlerts() {
         } else {
             for (let alert of newAlerts) {
                 await sendAlertMessage(chatId, alert);
-                cacheSet.add(alert.uniqueKey);
+                cacheSet.add(alert.uniqueKey); // Atualizando o cacheSet
             }
         }
 
-        saveCache(Array.from(cacheSet));
+        saveCache(Array.from(cacheSet)); // Salvando o cache atualizado
     } catch (error) {
         console.error('Erro durante o processamento:', error);
     } finally {
         await browser.close();
         console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
+        setTimeout(() => client.destroy(), 3000);
     }
 }
 
-// Iniciar o processamento dos alertas
-console.log('⭐ Iniciando verificação de alertas...');
-processAlerts()
-    .then(() => {
-        console.log('✅ Processamento concluído com sucesso.');
-    })
-    .catch(error => {
-        console.error('❌ Erro durante o processamento:', error);
-    });
+client.on('ready', async () => {
+    console.log('⭐ Cliente autenticado com sucesso!');
+    let cache = loadCache();
+    let cacheSet = new Set(cache); // Usando 'let' em vez de 'var' (recomendado)
+    await processAlerts(cacheSet); // Passando cacheSet como parâmetro
+});
+
+client.initialize();
