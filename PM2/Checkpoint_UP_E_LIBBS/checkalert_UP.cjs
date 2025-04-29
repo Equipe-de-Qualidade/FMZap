@@ -2,18 +2,11 @@
  * APIs importadas para a execução do código
  */
 require('module').globalPaths.push('../../node_modules');
-const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
-
-/**
- * Define o caminho ao Auth
- */
-const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
-fs.mkdirSync(sessionDir, { recursive: true });
+const http = require('http');
 
 /**
  * Configurações do Zabbix
@@ -67,33 +60,64 @@ function saveCache(cache) {
 }
 
 /**
- * Inicialização do Cliente WhatsApp
+ * Função para enviar mensagem para a API WhatsApp
  */
-const client = new Client({
-    authStrategy: new LocalAuth({ dataPath: sessionDir }),
-    puppeteer: {
-        headless: true,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
-        ],
-        defaultViewport: null
-    }
-});
-
-client.on('qr', qr => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
-    qrcode.generate(qr, { small: true });
-});
+async function enviarParaApi(data) {
+    return new Promise((resolve, reject) => {
+        const jsonData = JSON.stringify(data);
+        
+        const options = {
+            hostname: 'localhost',
+            port: 3000,
+            path: '/',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(jsonData)
+            }
+        };
+        
+        const req = http.request(options, (res) => {
+            let responseData = '';
+            
+            res.on('data', (chunk) => {
+                responseData += chunk;
+            });
+            
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(responseData);
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+        
+        req.on('error', (error) => {
+            reject(error);
+        });
+        
+        req.write(jsonData);
+        req.end();
+    });
+}
 
 /**
  * Função para envio de mensagens
  */
 function enqueueMessage({ chatId, message }) {
-    client.sendMessage(chatId, message)
-        .then(() => console.log(`Mensagem enviada para ${chatId}`))
-        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+    enviarParaApi({
+        groupId: chatId,
+        message: message,
+        tipo: 2
+    })
+    .then(() => console.log(`Mensagem enviada para ${chatId}`))
+    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
 
 /**
@@ -131,8 +155,7 @@ async function checkZabbixConnection(browser) {
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
         enqueueMessage({ chatId: controleNumber, message: "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!" });
-        console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e encerrando cliente.');
-        client.destroy();
+        console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
         return null;
     }
 }
@@ -233,7 +256,10 @@ async function processAlerts() {
 
     try {
         const page = await checkZabbixConnection(browser);
-        if (!page) return;
+        if (!page) {
+            console.log('🛑 Conexão com Zabbix falhou. Finalizando execução.');
+            return;
+        }
 
         const gerais = await viewAlertsGerais(page);
         const controlM = await viewAlertsControlM(page);
@@ -309,19 +335,18 @@ async function processAlerts() {
         console.error('Erro durante o processamento:', error);
     } finally {
         await browser.close();
-        console.log('🟨 Processamento de alertas concluído. Encerrando cliente.');
-        client.destroy();
+        console.log('🟨 Processamento de alertas concluído. Encerrando execução.');
     }
 }
 
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    await processAlerts();
-});
-
-client.on('disconnected', reason => {
-    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando...`);
-    client.initialize();
-});
-
-client.initialize();
+// Iniciar o processamento dos alertas
+console.log('⭐ Iniciando verificação de alertas...');
+processAlerts()
+    .then(() => {
+        console.log('✅ Processamento concluído com sucesso.');
+        process.exit(0);
+    })
+    .catch(error => {
+        console.error('❌ Erro durante o processamento:', error);
+        process.exit(1);
+    });

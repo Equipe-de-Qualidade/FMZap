@@ -2,47 +2,11 @@
  * APIs importadas para a execução do código
  */
 require('module').globalPaths.push('../../node_modules');
-const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
-
-/**
- * Define o caminho do Auth duas pastas acima
- */
-const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
-fs.mkdirSync(sessionDir, { recursive: true });   // <-- garante a pasta
-
-/**
- * Inicializando o cliente do WhatsApp Web
- */
-const client = new Client({
-    authStrategy: new LocalAuth({ dataPath: sessionDir }),
-    puppeteer: {
-        headless: true,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
-        ],
-        defaultViewport: null
-    }
-});
-
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    setTimeout(() => {
-        console.log('🟩 Iniciando o checkpoint da LIBBS...');
-        checkLIBBSCheckpointAndSend();
-    }, 5000);
-});
-client.on('qr', (qr) => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
-    qrcode.generate(qr, { small: true });
-});
+const http = require('http');
 
 
 /**
@@ -56,6 +20,20 @@ const LIBBS_PASSWORD = "WsvRXv}]zeKGVY#]qps7";
 const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
 const LIBBS_CHAT_ID = '120363395485533355@g.us';
 const INTERNAL_GRUPO = '120363395485533355@g.us';
+
+/**
+ * Iniciar o processamento imediatamente
+ */
+console.log('🟩 Iniciando o checkpoint da LIBBS...');
+checkLIBBSCheckpointAndSend()
+    .then(() => {
+        console.log('🟩 Checkpoint concluído.');
+        process.exit(0);
+    })
+    .catch(error => {
+        console.error('🔴 Erro na execução do checkpoint:', error);
+        process.exit(1);
+    });
 
 /**
  * Função auxiliar para aguardar um determinado tempo (em ms)
@@ -92,12 +70,86 @@ async function loginLIBBS(page) {
 }
 
 /**
- * Função para envio de mensagens
+ * Função para enviar mensagem para a API WhatsApp
+ */
+async function enviarParaApi(data) {
+    return new Promise((resolve, reject) => {
+        const jsonData = JSON.stringify(data);
+        
+        const options = {
+            hostname: 'localhost',
+            port: 3000,
+            path: '/',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(jsonData)
+            }
+        };
+        
+        const req = http.request(options, (res) => {
+            let responseData = '';
+            
+            res.on('data', (chunk) => {
+                responseData += chunk;
+            });
+            
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(responseData);
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+        
+        req.on('error', (error) => {
+            reject(error);
+        });
+        
+        req.write(jsonData);
+        req.end();
+    });
+}
+
+/**
+ * Função para envio de mensagens de texto
  */
 function enqueueMessage({ chatId, message }) {
-    client.sendMessage(chatId, message)
-        .then(() => console.log(`Mensagem enviada para ${chatId}`))
-        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+    enviarParaApi({
+        groupId: chatId,
+        message: message,
+        tipo: 1
+    })
+    .then(() => console.log(`Mensagem enviada para ${chatId}`))
+    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
+
+/**
+ * Função para enviar mensagem com imagem ao WhatsApp
+ */
+async function enviarMensagem(screenshotPath, captionMessage, chatId, tentativas = 3) {
+    for (let i = 0; i < tentativas; i++) {
+        try {
+            await enviarParaApi({
+                groupId: chatId,
+                message: captionMessage,
+                imagePath: screenshotPath,
+                tipo: 1
+            });
+            console.log(`✅ Mensagem enviada para o grupo ${chatId} com a legenda: ${captionMessage}`);
+            return;
+        } catch (error) {
+            console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
+            await wait(3000);
+        }
+    }
+    console.error("⚠️ Todas as tentativas de envio falharam.");
 }
 
 /**
@@ -197,7 +249,6 @@ async function sendImageToWhatsAppLIBBS() {
     }
 
     try {
-        const media = MessageMedia.fromFilePath(LIBBS_IMG_PATH);
         const dataHora = new Date().toLocaleTimeString('pt-br', {
             timeZone: "America/Sao_Paulo",
             hour: '2-digit',
@@ -207,23 +258,12 @@ async function sendImageToWhatsAppLIBBS() {
 
         const mensagem = `Checkpoint ${dataHora} - AWS\n\nEquipe BOC`;
         console.log('Enviando imagem e mensagem...');
-        await client.sendMessage(LIBBS_CHAT_ID, media, { caption: mensagem });
+        
+        await enviarMensagem(LIBBS_IMG_PATH, mensagem, LIBBS_CHAT_ID);
         console.log(`✅ Checkpoint da LIBBS enviado com sucesso para ${LIBBS_CHAT_ID}!`);
-
-        await wait(3000);
-        await client.destroy();
-
     } catch (err) {
         console.error('❌ Erro ao enviar imagem:', err);
         const message = `❌ Erro ao enviar imagem do checkpoint da LIBBS: ${err.message}`;
         enqueueMessage({ chatId: INTERNAL_GRUPO, message });
     }
 }
-
-
-
-client.on('disconnected', (reason) => {
-    console.log(`⚠️ Cliente desconectado: ${reason}.`);
-});
-
-client.initialize();

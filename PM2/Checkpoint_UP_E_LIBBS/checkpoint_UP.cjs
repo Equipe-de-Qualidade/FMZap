@@ -28,7 +28,7 @@ if (os.platform() === 'linux') {
     browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 } else {
     console.log('Sistema operacional não suportado.');
-    process.exit();
+    process.exit(1);
 }
 
 /**
@@ -53,7 +53,6 @@ async function startBrowser() {
 async function enviarParaApi(data) {
     return new Promise((resolve, reject) => {
         const jsonData = JSON.stringify(data);
-        
         const options = {
             hostname: 'localhost',
             port: 3000,
@@ -64,48 +63,36 @@ async function enviarParaApi(data) {
                 'Content-Length': Buffer.byteLength(jsonData)
             }
         };
-        
         const req = http.request(options, (res) => {
             let responseData = '';
-            
-            res.on('data', (chunk) => {
-                responseData += chunk;
-            });
-            
+            res.on('data', chunk => responseData += chunk);
             res.on('end', () => {
                 try {
                     const response = JSON.parse(responseData);
-                    if (response.success) {
-                        resolve(response);
-                    } else {
-                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
-                    }
-                } catch (error) {
-                    reject(error);
+                    if (response.success) resolve(response);
+                    else reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                } catch (err) {
+                    reject(err);
                 }
             });
         });
-        
-        req.on('error', (error) => {
-            reject(error);
-        });
-        
+        req.on('error', reject);
         req.write(jsonData);
         req.end();
     });
 }
 
 /**
- * Função para envio de mensagens de texto
+ * Função para envio de mensagens de texto (retorna Promise para await)
  */
 function enqueueMessage({ chatId, message }) {
-    enviarParaApi({
+    return enviarParaApi({
         groupId: chatId,
         message: message,
         tipo: 2
     })
-    .then(() => console.log(`Mensagem enviada para ${chatId}`))
-    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
 
 /**
@@ -146,7 +133,7 @@ async function enviarMensagemSemMedia(message, tentativas = 3) {
         } catch (error) {
             console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
             const messageErro = "⚠️ Ocorreu um erro ao enviar a mensagem. Verifique o sistema.";
-            enqueueMessage({ chatId: INTERNAL_GRUPO, message: messageErro });
+            await enqueueMessage({ chatId: INTERNAL_GRUPO, message: messageErro });
             await new Promise(resolve => setTimeout(resolve, 3000));
         }
     }
@@ -174,10 +161,10 @@ async function checkZabbixConnection() {
         return true;
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
-        const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
-        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
-        console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        return false;
+        const message = "⚠️ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
+        await enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+        console.log('🛑 Erro de conexão com o Zabbix detectado. Mensagem enviada. Encerrando execução.');
+        process.exit(1);
     }
 }
 
@@ -209,20 +196,13 @@ async function checkpointZabbix() {
         console.log(`✅ Login bem-sucedido às ${dataAlerta}`);
 
         await page.goto(ZABBIX_DASHBOARD_URL, { waitUntil: 'networkidle0' });
-        await page.evaluate(() => {
-            document.body.style.zoom = "110%";
-        });
+        await page.evaluate(() => { document.body.style.zoom = "110%"; });
         await new Promise(resolve => setTimeout(resolve, 2000));
 
         const imgDir = path.join(__dirname, 'img');
-        if (!fs.existsSync(imgDir)) {
-            fs.mkdirSync(imgDir);
-        }
+        if (!fs.existsSync(imgDir)) fs.mkdirSync(imgDir);
         const screenshotPath = path.join(imgDir, 'print_checkpoint_up.png');
-        await page.screenshot({
-            path: screenshotPath,
-            clip: { x: 0, y: 0, width: 1920, height: 1080 }
-        });
+        await page.screenshot({ path: screenshotPath, clip: { x: 0, y: 0, width: 1920, height: 1080 } });
         console.log(`✅ Print salvo em ${screenshotPath}`);
 
         const horaExecucao = new Date().toLocaleTimeString('pt-br', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -233,8 +213,8 @@ async function checkpointZabbix() {
     } catch (error) {
         console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
         const message = "⚠️ Erro ao conectar no site do Zabbix da UP. Verifique o sistema.";
-        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
-        console.error('🛑 Erro de execução detectado. Enviando mensagem e interrompendo execução.');
+        await enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+        console.error('🛑 Erro de execução detectado. Mensagem enviada e processo encerrado.');
     } finally {
         await browser.close();
         console.log('🛑 Processo de print/checkpoint encerrado.');
@@ -244,9 +224,5 @@ async function checkpointZabbix() {
 // Inicia o processo de checkpoint
 console.log('🟩 Iniciando o checkpoint da UP Brasil...');
 checkpointZabbix()
-    .then(() => {
-        console.log('🟩 Checkpoint concluído.');
-    })
-    .catch(error => {
-        console.error('🔴 Erro na execução do checkpoint:', error);
-    });
+    .then(() => console.log('🟩 Checkpoint concluído.'))
+    .catch(error => console.error('🔴 Erro na execução do checkpoint:', error));

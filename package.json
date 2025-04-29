@@ -1,4 +1,11 @@
 {
+  "name": "sistema-monitoramento",
+  "version": "1.0.0",
+  "description": "Sistema de monitoramento com Puppeteer e WhatsApp",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
   "dependencies": {
     "pm2": "^5.4.3",
     "puppeteer": "^24.4.0",

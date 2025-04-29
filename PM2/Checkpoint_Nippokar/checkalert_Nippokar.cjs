@@ -156,7 +156,7 @@ async function checkZabbixConnection(browser) {
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
         enqueueMessage({ chatId: controleNumber, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        throw error;
+        return false;
     }
 }
 
@@ -249,6 +249,11 @@ async function processAlerts() {
         let cacheSet = new Set(cache);
         
         const page = await checkZabbixConnection(browser);
+        if (page === false) {
+            console.log('🛑 Conexão com Zabbix falhou. Finalizando execução.');
+            return;
+        }
+        
         const alerts = await viewAlerts(page);
 
         console.log("🟦 Resumo dos alertas:");

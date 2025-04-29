@@ -40,7 +40,7 @@ async function startBrowser() {
 async function enviarParaApi(data) {
     return new Promise((resolve, reject) => {
         const jsonData = JSON.stringify(data);
-        
+
         const options = {
             hostname: 'localhost',
             port: 3000,
@@ -51,14 +51,14 @@ async function enviarParaApi(data) {
                 'Content-Length': Buffer.byteLength(jsonData)
             }
         };
-        
+
         const req = http.request(options, (res) => {
             let responseData = '';
-            
+
             res.on('data', (chunk) => {
                 responseData += chunk;
             });
-            
+
             res.on('end', () => {
                 try {
                     const response = JSON.parse(responseData);
@@ -72,27 +72,27 @@ async function enviarParaApi(data) {
                 }
             });
         });
-        
+
         req.on('error', (error) => {
             reject(error);
         });
-        
+
         req.write(jsonData);
         req.end();
     });
 }
 
 /**
- * Função para envio de mensagens de texto
+ * Função para envio de mensagens de texto (retorna promise para await)
  */
 function enqueueMessage({ chatId, message }) {
-    enviarParaApi({
+    return enviarParaApi({
         groupId: chatId,
         message: message,
         tipo: 2
     })
-    .then(() => console.log(`Mensagem enviada para ${chatId}`))
-    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
 
 /**
@@ -133,7 +133,7 @@ async function enviarMensagemSemMedia(message, tentativas = 3) {
         } catch (error) {
             console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
             const messageErro = "⚠️ Ocorreu um erro ao enviar a mensagem. Verifique o sistema.";
-            enqueueMessage({ chatId: INTERNAL_GRUPO, message: messageErro });
+            await enqueueMessage({ chatId: INTERNAL_GRUPO, message: messageErro });
             await new Promise(resolve => setTimeout(resolve, 3000));
         }
     }
@@ -162,9 +162,10 @@ async function checkZabbixConnection() {
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
-        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
-        console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        return false;
+        // Aguarda envio da mensagem antes de finalizar
+        await enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+        console.log('🛑 Erro de conexão com o Zabbix detectado. Mensagem enviada. Encerrando execução.');
+        process.exit(1);
     }
 }
 
@@ -220,8 +221,8 @@ async function checkpointZabbix() {
     } catch (error) {
         console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
         const message = "⚠️ Erro ao conectar no site do Zabbix da UP. Verifique o sistema.";
-        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
-        console.error('🛑 Erro de execução detectado. Enviando mensagem e interrompendo execução.');
+        await enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+        console.error('🛑 Erro de execução detectado. Mensagem enviada e processo encerrado.');
     } finally {
         await browser.close();
         console.log('🛑 Processo de print/checkpoint encerrado.');
