@@ -2,18 +2,11 @@
  * APIs importadas para a execução do código
  */
 require('module').globalPaths.push('../../node_modules');
-const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
-
-/**
- * Define o caminho ao Auth
- */
-const sessionDir = path.join(__dirname, '../../.wwebjs_auth');
-fs.mkdirSync(sessionDir, { recursive: true });
+const http = require('http');
 
 /**
  * Configurações do Zabbix
@@ -40,60 +33,80 @@ async function startBrowser() {
         defaultViewport: null
     });
 }
+
 /**
- * Inicializando o cliente do WhatsApp Web
+ * Função para enviar mensagem para a API WhatsApp
  */
-const client = new Client({
-    authStrategy: new LocalAuth({ dataPath: sessionDir }),
-    puppeteer: {
-        headless: true,
-        args: [
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
-        ],
-        defaultViewport: null
-    }
-});
-
-client.on('qr', (qr) => {
-    console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
-    qrcode.generate(qr, { small: true });
-});
-
-client.on('ready', async () => {
-    console.log('⭐ Cliente autenticado com sucesso!');
-    console.log('🟩 Inicializando o bot...');
-    setTimeout(async () => {
-        console.log(`🟩 Iniciando o checkpoint da ${nome_cliente}...`);
-        await checkpointZabbix();
-        console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
-        setTimeout(async () => {
-            await client.destroy();
-        }, 2000);
-    }, 5000);
-});
-
-client.on('disconnected', (reason) => {
-    console.log(`⚠️ Cliente desconectado: ${reason}. Reiniciando processo de autenticação...`);
-    client.initialize();
-});
-/**
- * Função para envio de mensagens
- */
-function enqueueMessage({ chatId, message }) {
-    client.sendMessage(chatId, message)
-        .then(() => console.log(`Mensagem enviada para ${chatId}`))
-        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+async function enviarParaApi(data) {
+    return new Promise((resolve, reject) => {
+        const jsonData = JSON.stringify(data);
+        
+        const options = {
+            hostname: 'localhost',
+            port: 3000,
+            path: '/',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(jsonData)
+            }
+        };
+        
+        const req = http.request(options, (res) => {
+            let responseData = '';
+            
+            res.on('data', (chunk) => {
+                responseData += chunk;
+            });
+            
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(responseData);
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+        
+        req.on('error', (error) => {
+            reject(error);
+        });
+        
+        req.write(jsonData);
+        req.end();
+    });
 }
 
 /**
- * Função para enviar mensagem ao WhatsApp
+ * Função para envio de mensagens de texto
  */
-async function enviarMensagem(media, captionMessage, tentativas = 3) {
+function enqueueMessage({ chatId, message }) {
+    enviarParaApi({
+        groupId: chatId,
+        message: message,
+        tipo: 2
+    })
+    .then(() => console.log(`Mensagem enviada para ${chatId}`))
+    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
+
+/**
+ * Função para enviar mensagem com imagem ao WhatsApp
+ */
+async function enviarMensagem(screenshotPath, captionMessage, tentativas = 3) {
     for (let i = 0; i < tentativas; i++) {
         try {
-            await client.sendMessage(Grupo_do_cliente, media, { caption: captionMessage });
+            await enviarParaApi({
+                groupId: Grupo_do_cliente,
+                message: captionMessage,
+                imagePath: screenshotPath,
+                tipo: 1
+            });
             console.log(`✅ Mensagem enviada para o grupo ${Grupo_do_cliente} com a legenda: ${captionMessage}`);
             return;
         } catch (error) {
@@ -110,7 +123,11 @@ async function enviarMensagem(media, captionMessage, tentativas = 3) {
 async function enviarMensagemSemMedia(message, tentativas = 3) {
     for (let i = 0; i < tentativas; i++) {
         try {
-            await client.sendMessage(Grupo_do_cliente, message);
+            await enviarParaApi({
+                groupId: Grupo_do_cliente,
+                message: message,
+                tipo: 2
+            });
             console.log(`✅ Mensagem enviada para o grupo ${Grupo_do_cliente}: ${message}`);
             return;
         } catch (error) {
@@ -147,7 +164,6 @@ async function checkZabbixConnection() {
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista";
         enqueueMessage({ chatId: INTERNAL_GRUPO, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        setTimeout(() => client.destroy(), 3000);
         return false;
     }
 }
@@ -198,9 +214,8 @@ async function checkpointZabbix() {
 
         const horaExecucao = new Date().toLocaleTimeString('pt-br', { hour: '2-digit', minute: '2-digit', hour12: false });
         const captionMessage = `Checkpoint ${horaExecucao} - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
-        const media = MessageMedia.fromFilePath(screenshotPath);
 
-        await enviarMensagem(media, captionMessage);
+        await enviarMensagem(screenshotPath, captionMessage);
 
     } catch (error) {
         console.error("⚠️ Erro durante o checkpoint do Zabbix:", error);
@@ -213,6 +228,12 @@ async function checkpointZabbix() {
     }
 }
 
-
-
-client.initialize();
+// Inicia o processo de checkpoint
+console.log(`🟩 Iniciando o checkpoint da ${nome_cliente}...`);
+checkpointZabbix()
+    .then(() => {
+        console.log('🟩 Checkpoint concluído.');
+    })
+    .catch(error => {
+        console.error('🔴 Erro na execução do checkpoint:', error);
+    });
