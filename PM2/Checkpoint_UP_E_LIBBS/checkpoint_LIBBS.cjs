@@ -78,7 +78,7 @@ async function enviarParaApi(data) {
         
         const options = {
             hostname: 'localhost',
-            port: 3000,
+            port: 3241,
             path: '/',
             method: 'POST',
             headers: {

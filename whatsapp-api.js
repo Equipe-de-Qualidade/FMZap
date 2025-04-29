@@ -104,7 +104,7 @@ function startServer() {
         }
     });
     
-    const PORT = 3000;
+    const PORT = 3241;
     server.listen(PORT, () => {
         console.log(`🟩 API WhatsApp rodando na porta ${PORT}`);
     });
