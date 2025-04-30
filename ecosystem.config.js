@@ -1,18 +1,17 @@
 module.exports = {
     apps: [
-        {
+      /*  {
             name: "whatsapp-api",
             script: "whatsapp-api.js",
             interpreter: "node",
-            autorestart: true,    // Reinicia se cair
+            autorestart: true,
             watch: false,
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
             error_file: "/dev/stderr",
-            instances: 1,        // Apenas uma instância
-            exec_mode: "fork"    // Modo fork (não cluster)
-        },
+            autostart: true
+        },*/
         {
             name: "alert_UP",
             script: "PM2/Checkpoint_UP_E_LIBBS/checkalert_UP.cjs",
@@ -24,9 +23,7 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
-            error_file: "/dev/stderr",
-            instances: 1,
-            exec_mode: "fork"
+            error_file: "/dev/stderr"
         },
         {
             name: "alert_Nippo",
@@ -39,9 +36,7 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
-            error_file: "/dev/stderr",
-            instances: 1,
-            exec_mode: "fork"
+            error_file: "/dev/stderr"
         },
         {
             name: "checkpoint_UP",
@@ -54,9 +49,7 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
-            error_file: "/dev/stderr",
-            instances: 1,
-            exec_mode: "fork"
+            error_file: "/dev/stderr"
         },
         {
             name: "checkpoint_Nippo",
@@ -69,9 +62,7 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
-            error_file: "/dev/stderr",
-            instances: 1,
-            exec_mode: "fork"
+            error_file: "/dev/stderr"
         },
         {
             name: "checkpoint_Libbs",
@@ -84,9 +75,7 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
-            error_file: "/dev/stderr",
-            instances: 1,
-            exec_mode: "fork"
+            error_file: "/dev/stderr"
         },
         {
             name: "clear_UP",
@@ -99,9 +88,7 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
-            error_file: "/dev/stderr",
-            instances: 1,
-            exec_mode: "fork"
+            error_file: "/dev/stderr"
         },
         {
             name: "clear_Nippo",
@@ -114,9 +101,7 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
-            error_file: "/dev/stderr",
-            instances: 1,
-            exec_mode: "fork"
+            error_file: "/dev/stderr"
         },
         {
             name: "clear_PC",
@@ -129,9 +114,7 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true,
             out_file: "/dev/stdout",
-            error_file: "/dev/stderr",
-            instances: 1,
-            exec_mode: "fork"
+            error_file: "/dev/stderr"
         }
     ]
 };
