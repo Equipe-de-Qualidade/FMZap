@@ -26,11 +26,25 @@ const Grupo_UP = '120363395485533355@g.us';
 const INTERNAL_GRUPO = '120363395485533355@g.us';
 
 /**
+ * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
+ */
+let browserGC;
+if (os.platform() === 'linux') {
+    browserGC = '/usr/bin/google-chrome';
+} else if (os.platform() === 'win32') {
+    browserGC = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+} else {
+    console.log('Sistema operacional não suportado.');
+    process.exit();
+}
+
+/**
  * Inicialização do Browser
  */
 async function startBrowser() {
     return await puppeteer.launch({
         headless: true,
+        executablePath: browserGC,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -40,12 +54,21 @@ async function startBrowser() {
     });
 }
 /**
+ * Função para envio de mensagens
+ */
+function enqueueMessage({ chatId, message }) {
+    client.sendMessage(chatId, message)
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
+/**
  * Inicializando o cliente do WhatsApp Web
  */
 const client = new Client({
     authStrategy: new LocalAuth({ dataPath: sessionDir }),
     puppeteer: {
         headless: true,
+        executablePath: browserGC,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -54,6 +77,7 @@ const client = new Client({
         defaultViewport: null
     }
 });
+
 
 client.on('qr', (qr) => {
     console.log('🤳🏻 Cliente não autenticado. Favor escanear o QR Code.');
@@ -64,11 +88,12 @@ client.on('ready', async () => {
     console.log('⭐ Cliente autenticado com sucesso!');
     console.log('🟩 Inicializando o bot...');
     setTimeout(async () => {
-        console.log('🟩 Iniciando o checkpoint da UP Brasil...');
+        console.log(`🟩 Iniciando o checkpoint da ${nome_cliente}...`);
         await checkpointZabbix();
         console.log('🟩 Checkpoint concluído. Encerrando o cliente...');
         setTimeout(async () => {
             await client.destroy();
+            process.exit(0);
         }, 2000);
     }, 5000);
 });
