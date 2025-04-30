@@ -10,9 +10,7 @@ async function clearPC() {
     console.log('🟢 Iniciando limpeza automática do PC...');
     
     try {
-        await clearChrome();
-        await clearTemp();
-        await clearRecycleBin();
+        //await clearChrome();
         console.log('🟢 Limpeza automática do PC concluída com sucesso!');
         console.log('🟢Atualizando o node e o puppeteer...');
         await updateNode();

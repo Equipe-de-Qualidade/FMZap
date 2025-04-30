@@ -1,19 +1,8 @@
-2025/04/28-02:21:28.417 4237 Reusing MANIFEST /home/matheus/Documentos/Projetos/FMZap/.wwebjs_auth/session/Default/IndexedDB/https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
-2025/04/28-02:21:28.418 4237 Recovering log #96
-2025/04/28-02:21:28.458 4237 Reusing old log /home/matheus/Documentos/Projetos/FMZap/.wwebjs_auth/session/Default/IndexedDB/https_web.whatsapp.com_0.indexeddb.leveldb/000096.log 
-2025/04/28-02:21:30.313 4237 Level-0 table #104: started
-2025/04/28-02:21:30.328 4237 Level-0 table #104: 573489 bytes OK
-2025/04/28-02:21:30.330 4237 Delete type=0 #96
-2025/04/28-02:21:30.330 4237 Manual compaction at level-0 from '\x00\x1c\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00\x1d\x00\x00\x00' @ 0 : 0; will stop at (end)
-2025/04/28-02:21:32.878 4238 Compacting 1@1 + 4@2 files
-2025/04/28-02:21:32.966 4238 Generated table #105@1: 44053 keys, 2214361 bytes
-2025/04/28-02:21:33.026 4238 Generated table #106@1: 6371 keys, 2159261 bytes
-2025/04/28-02:21:33.097 4238 Generated table #107@1: 30281 keys, 2226001 bytes
-2025/04/28-02:21:33.134 4238 Generated table #108@1: 23393 keys, 762381 bytes
-2025/04/28-02:21:33.134 4238 Compacted 1@1 + 4@2 files => 7362004 bytes
-2025/04/28-02:21:33.139 4238 compacted to: files[ 0 0 4 0 0 0 0 ]
-2025/04/28-02:21:33.139 4238 Delete type=2 #98
-2025/04/28-02:21:33.139 4238 Delete type=2 #101
-2025/04/28-02:21:33.140 4238 Delete type=2 #100
-2025/04/28-02:21:33.140 4238 Delete type=2 #99
-2025/04/28-02:21:33.140 4238 Delete type=2 #104
+2025/04/29-20:12:41.553 2cc3 Reusing MANIFEST /home/matheus/Documentos/Projetos/FMZap/.wwebjs_auth/session/Default/IndexedDB/https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2025/04/29-20:12:41.553 2cc3 Recovering log #95
+2025/04/29-20:12:41.554 2cc3 Reusing old log /home/matheus/Documentos/Projetos/FMZap/.wwebjs_auth/session/Default/IndexedDB/https_web.whatsapp.com_0.indexeddb.leveldb/000095.log 
+2025/04/29-20:12:41.555 2cc3 Delete type=2 #94
+2025/04/29-20:12:42.188 2c82 Level-0 table #100: started
+2025/04/29-20:12:42.189 2c82 Level-0 table #100: 9061 bytes OK
+2025/04/29-20:12:42.190 2c82 Delete type=0 #95
+2025/04/29-20:12:42.191 2c82 Manual compaction at level-0 from '\x00%\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00&\x00\x00\x00' @ 0 : 0; will stop at (end)
