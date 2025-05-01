@@ -226,7 +226,6 @@ async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
-    enqueueMessage({ chatId: controleNumber, message: `Um novo alerta foi enviado no grupo UP! E sua criticidade é ${alert.severity}` });
     process.stdout.write('\x07');
 }
 
