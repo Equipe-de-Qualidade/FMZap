@@ -49,7 +49,7 @@ module.exports = {
             cron_restart: "0 2,6,10,14,18,22 * * *",
             interpreter: "node",
             autorestart: false,
-            autostart: false,
+            autostart: true,
             watch: false,
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true
