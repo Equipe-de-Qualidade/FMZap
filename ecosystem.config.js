@@ -38,7 +38,7 @@ module.exports = {
             cron_restart: "0 0,2,4,6,8,10,12,14,16,18,20,22 * * *",
             interpreter: "node",
             autorestart: false,
-            autostart: false,
+            autostart: true,
             watch: false,
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true
@@ -60,7 +60,7 @@ module.exports = {
             cron_restart: "0 0,2,4,6,8,10,12,14,16,18,20,22 * * *",
             interpreter: "node",
             autorestart: false,
-            autostart: false,
+            autostart: true,
             watch: false,
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true
@@ -71,7 +71,7 @@ module.exports = {
             cron_restart: "0 20 * * 0",
             interpreter: "node",
             autorestart: false,
-            autostart: false,
+            autostart: true,
             watch: false,
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true
@@ -82,7 +82,7 @@ module.exports = {
             cron_restart: "0 21 * * 0",
             interpreter: "node",
             autorestart: false,
-            autostart: false,
+            autostart: true,
             watch: false,
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true
@@ -93,7 +93,7 @@ module.exports = {
             cron_restart: "0 22 * * 0",
             interpreter: "node",
             autorestart: false,
-            autostart: false,
+            autostart: true,
             watch: false,
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true
