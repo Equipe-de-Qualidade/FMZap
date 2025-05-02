@@ -21,7 +21,7 @@ const PASSWORD = "Core@2024";
 /**
  * Configurações do WhatsApp
  */
-const chatId = '120363395485533355@g.us';
+const chatId = '120363401279680998@g.us';
 const controleNumber = '120363395485533355@g.us';
 
 /**

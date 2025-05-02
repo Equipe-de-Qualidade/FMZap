@@ -18,7 +18,7 @@ const LIBBS_ACCOUNT_ID = "348891279197";
 const LIBBS_USERNAME = "monitoramento2.core";
 const LIBBS_PASSWORD = "WsvRXv}]zeKGVY#]qps7";
 const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
-const LIBBS_CHAT_ID = '120363395485533355@g.us';
+const LIBBS_CHAT_ID = '120363419380612022@g.us';
 const INTERNAL_GRUPO = '120363395485533355@g.us';
 
 /**
