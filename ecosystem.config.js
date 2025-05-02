@@ -2,13 +2,14 @@ module.exports = {
     apps: [
       // Serviço contínuo (roda o tempo todo)
       {
-        name: "whatsapp-execute",
-        script: "start_wapp.bat",
-        interpreter: "none", 
+        name: "whatsapp-start",
+        script: "whatsapp-api.js",
+        interpreter: "node",
         autorestart: true,
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        cwd: "C:\Projetos\FMZap"
       },
       // Scripts agendados (Cron)
       {
@@ -20,6 +21,9 @@ module.exports = {
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        wait_ready: true,
+        listen_timeout: 10000,
+        autostart: false,
       },
       {
         name: "alert_Nippo",
@@ -30,6 +34,9 @@ module.exports = {
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        wait_ready: true,
+        listen_timeout: 10000,
+        autostart: false,
       },
       {
         name: "checkpoint_UP",
@@ -40,6 +47,9 @@ module.exports = {
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        wait_ready: true,
+        listen_timeout: 10000,
+        autostart: false,
       },
       {
         name: "checkpoint_Nippo",
@@ -50,6 +60,9 @@ module.exports = {
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        wait_ready: true,
+        listen_timeout: 10000,
+        autostart: false,
       },
       {
         name: "checkpoint_Libbs",
@@ -60,6 +73,9 @@ module.exports = {
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        wait_ready: true,
+        listen_timeout: 10000,
+        autostart: false,
       },
       {
         name: "clear_UP",
@@ -70,6 +86,9 @@ module.exports = {
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        wait_ready: true,
+        listen_timeout: 10000,
+        autostart: false,
       },
       {
         name: "clear_Nippo",
@@ -80,6 +99,9 @@ module.exports = {
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        wait_ready: true,
+        listen_timeout: 10000,
+        autostart: false,
       },
       {
         name: "clear_PC",
@@ -90,6 +112,9 @@ module.exports = {
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
         merge_logs: true,
+        wait_ready: true,
+        listen_timeout: 10000,
+        autostart: false,
       },
     ],
     log_file: "./logs/combined.log",
