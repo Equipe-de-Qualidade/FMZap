@@ -2,9 +2,9 @@ module.exports = {
     apps: [
       // Serviço contínuo (roda o tempo todo)
       {
-        name: "whatsapp-api",
-        script: "whatsapp-api.js",
-        interpreter: "node",
+        name: "whatsapp-execute",
+        script: "start_wapp.bat",
+        interpreter: "none", 
         autorestart: true,
         watch: false,
         log_date_format: "YYYY-MM-DD HH:mm:ss",
