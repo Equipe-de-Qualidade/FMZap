@@ -2,7 +2,7 @@
 
 ### 📋 Visão Geral
 
-O **FMZap** é uma solução **automatizada** que captura informações em **tempo real** de diferentes sistemas de monitoramento (Zabbix UP, Zabbix Nippokar e AWS LIBBS) e as envia via **WhatsApp**. Ideal para garantir o acompanhamento contínuo e proativo de eventos críticos, permitindo respostas ágeis a incidentes.
+O **FMZap** é uma solução **automatizada** que captura informações em diferentes sistemas de monitoramento (Zabbix, AWS, etc.) e as envia via **WhatsApp**. Ideal para garantir o acompanhamento contínuo e proativo de eventos críticos, permitindo respostas ágeis a incidentes.
 
 ---
 
@@ -10,7 +10,7 @@ O **FMZap** é uma solução **automatizada** que captura informações em **tem
 
 1. **Alertas**
 
-   * Notificações instantâneas sobre problemas detectados.
+   * Notificações sobre problemas detectados.
    * Filtragem customizada para evitar ruídos.
 2. **Checkpoints**
 
