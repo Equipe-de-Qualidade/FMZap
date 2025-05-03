@@ -1,50 +1,119 @@
-# FMZap
-FMZap é um projeto privado com o intuito de automatizar o envio de checkpoints de diferentes meios de monitoramento. 
+## FMZap - Sistema de Monitoramento Integrado
 
-## Objetivo
-O objetivo principal é criar um sistema mais leve e eficiente ao que já criamos, para tal, foi elaborado um plano de ação onde podemos visualizar não só a estrutura como um todo, assim como podemos mostrar o que está sendo trabalhado e em qual etapa estamos do projeto. Para isso, podemos usar o link a baixo para ir até o fluxograma do projeto.
+### 📋 Visão Geral
 
-Link: https://excalidraw.com/#room=597d04ff6967df80ae43,lR_Eo4KaQoFAsAQ7dg6MIg
+O **FMZap** é uma solução **automatizada** que captura informações em **tempo real** de diferentes sistemas de monitoramento (Zabbix UP, Zabbix Nippokar e AWS LIBBS) e as envia via **WhatsApp**. Ideal para garantir o acompanhamento contínuo e proativo de eventos críticos, permitindo respostas ágeis a incidentes.
 
-### Como ver o que está sendo trabalhado
-Para ver o que está sendo trabalhado, basta entrar no link acima e observar que vão haver 4 tipos de contornos para os elementos
-1. 🟥 Iniciado ou em produção
-2. 🟨 Fase de testes e ajustes
-3. 🟩 Pronto, testado e funcionando
-4. ⬛ Não iniciado 
+---
 
-## Arquivos e suas importâncias  
-Ao todo, temos até agora 5 arquivos executáveis sendo eles 
+### 🎯 Funcionalidades Principais
 
-1. Checkpoint_UP.cjs
-    - Arquivo de execução do checkpoint da up, programado para executar nos horários de 00, 02, 04, 06, 08, 10, 12, 14, 16, 18, 20 e 22
+1. **Alertas**
 
-2. Checkpoint_LIBBS.cjs
-    - Arquivo de execução do checkpoint da LIBBS(AWS), programado para ocorrer após a execução do checkpoint da UP
+   * Notificações instantâneas sobre problemas detectados.
+   * Filtragem customizada para evitar ruídos.
+2. **Checkpoints**
 
-3. ecosystem.js
-    - Esse arquivo controla as execuções do PM2, é nele que estão as informações dos arquivos que serão executados e quando
+   * Capturas de tela periódicas dos dashboards.
+   * Envio de imagens com contexto informativo.
 
-4. gerenciador.sh
-    - Esse arquivo tem a tarefa de controlar essa troca entre os checkpoints da UP e da LIBBS
+Todas as notificações são direcionadas para grupos específicos no WhatsApp, assegurando que as equipes responsáveis sejam acionadas imediatamente.
 
-5. checkalert_UP.cjs
-    - Ainda sem código, o mesmo será usado para a verificação de novos alertas a cada 2 minutos
-# Sistema de Monitoramento com Puppeteer e WhatsApp
+---
 
-## Configuração de Segurança da API
+### 🏗️ Arquitetura do Sistema
 
-O sistema inclui uma API HTTP para envio de mensagens via WhatsApp, com as seguintes medidas de segurança:
+#### 1. API WhatsApp (`whatsapp-api.js`)
 
-### Requisitos de Segurança
+* Conexão persistente com o WhatsApp Web.
+* Geração de QR Code para autenticação.
+* Endpoints HTTP locais seguros (validação de tokens).
 
-1. **Acesso Local**: A API aceita apenas conexões da própria máquina (localhost/127.0.0.1)
-2. **Autenticação por Token**: Todas as requisições precisam incluir o cabeçalho `X-API-Token` com o token configurado
-3. **Limitação de Taxa**: Número máximo de requisições por minuto para evitar sobrecarga
-4. **Validação de Entrada**: Verificação rigorosa dos dados recebidos
-5. **Logs de Segurança**: Registro de tentativas de acesso não autorizadas
+#### 2. Monitoramento de Alertas
 
-### Configuração
+* Conexão com Zabbix UP e Zabbix Nippokar.
+* Extração e filtragem de novos alertas.
+* Verificação de duplicidade via cache.
+* Envio imediato de notificações.
 
-Para configurar a segurança da API, adicione as seguintes variáveis ao arquivo `.env`:
-Os demais arquivos com a extensão .md, são arquivo que assim como esse, tem o intuito de auxiliar na execução de todas as tarefas que estamos usando nesse projeto, sento o mais importante depois desse (README.md), o arquivo PM2_execute.ms que está com os comandos e explicações para rodar toda a operação
+#### 3. Captura de Checkpoints
+
+* Automação de navegação em dashboards (Zabbix e AWS).
+* Captura e envio de screenshots em intervalos programados.
+* Registro detalhado de cada operação.
+
+---
+
+### ⚙️ Pré-requisitos
+
+* **Node.js** >= v16.x
+* **NPM** ou **Yarn**
+* **PM2** (`npm install -g pm2`)
+
+---
+
+### 🚀 Instalação e Configuração
+
+```bash
+# 1. Clone o repositório
+git clone [URL_DO_REPOSITÓRIO]
+cd fmzap
+
+# 2. Instale as dependências
+npm install
+
+# 3. Configure as variáveis de ambiente
+cp .env.example .env
+# Edite .env com suas credenciais (Zabbix, AWS e IDs dos grupos WhatsApp)
+```
+
+---
+
+### 🎛️ Execução e Gerenciamento (PM2)
+
+```bash
+# Iniciar todos os serviços
+pm2 start ecosystem.config.js
+
+# Listar processos ativos
+pm2 list
+
+# Visualizar logs (individual ou global)
+pm2 logs [id]  # ou  pm2 logs all
+```
+
+#### Agendamento de Tarefas
+
+| Serviço             | Script                    | Frequência      | Descrição                           |
+| ------------------- | ------------------------- | --------------- | ----------------------------------- |
+| API WhatsApp        | `whatsapp-api.js`         | Contínuo        | Mantém conexão ativa                |
+| Alertas UP          | `checkalert_UP.cjs`       | Minutos ímpares | Verifica alertas no Zabbix UP       |
+| Alertas Nippokar    | `checkalert_Nippokar.cjs` | Minutos pares   | Verifica alertas no Zabbix Nippokar |
+| Checkpoint UP       | `checkpoint_UP.cjs`       | A cada 2 horas  | Captura status do Zabbix UP         |
+| Checkpoint Nippokar | `checkpoint_Nippokar.cjs` | A cada 4 horas  | Captura status do Zabbix Nippokar   |
+| Checkpoint LIBBS    | `checkpoint_LIBBS.cjs`    | A cada 2 horas  | Captura status da AWS LIBBS         |
+| Limpeza de Caches   | scripts diversos          | Domingos        | Limpeza de caches                   |
+
+---
+
+### 🛠️ Comandos Adicionais
+
+* `pm2 restart [id]` : Reinicia processo específico
+* `pm2 stop [id]`    : Pausa processo
+* `pm2 delete [id]`  : Remove processo
+* `pm2 monit`        : Painel de monitoramento
+* `pm2 save`         : Salva configuração atual
+* `pm2 startup`      : Habilita PM2 na inicialização do sistema
+
+---
+
+### 🛡️ Tecnologias Utilizadas
+
+* **Node.js**
+* **whatsapp-web.js** (v1.23.0)
+* **puppeteer** (v24.4.0)
+* **qrcode-terminal** (v0.12.0)
+* **dotenv** (v16.3.1)
+* **PM2** (v5.4.3)
+
+---
