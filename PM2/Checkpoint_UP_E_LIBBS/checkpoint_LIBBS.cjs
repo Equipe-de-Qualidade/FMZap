@@ -7,19 +7,22 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const dotenv = require('dotenv');
 
+// Carrega as variáveis de ambiente do arquivo .env
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
  * Configurações específicas da LIBBS
  */
 const LIBBS_SIGNIN_URL = "https://us-east-2.signin.aws.amazon.com/oauth?client_id=arn%3Aaws%3Asignin%3A%3A%3Aconsole%2Fcanvas&code_challenge=3q-gQ510uxdGe7iqxLZcFCXQTdtVoqW4GVbH_T8IPq0&code_challenge_method=SHA-256&response_type=code&redirect_uri=https%3A%2F%2Fconsole.aws.amazon.com%2Fconsole%2Fhome%3FhashArgs%3D%2523%26isauthcode%3Dtrue%26oauthStart%3D1739903593845%26state%3DhashArgsFromTB_us-east-2_5e33174176e041b7";
 const LIBBS_TARGET_URL = "https://sa-east-1.console.aws.amazon.com/drs/home?region=sa-east-1#/sourceServers";
-const LIBBS_ACCOUNT_ID = "348891279197";
-const LIBBS_USERNAME = "monitoramento2.core";
-const LIBBS_PASSWORD = "WsvRXv}]zeKGVY#]qps7";
+const LIBBS_ACCOUNT_ID = process.env.LIBBS_ACCOUNT_ID;
+const LIBBS_USERNAME = process.env.LIBBS_USERNAME;
+const LIBBS_PASSWORD = process.env.LIBBS_PASSWORD;
 const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
-const LIBBS_CHAT_ID = '120363419380612022@g.us';
-const INTERNAL_GRUPO = '120363395485533355@g.us';
+const LIBBS_CHAT_ID = process.env.WHATSAPP_GRUPO_LIBBS;
+const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
 
 /**
  * Iniciar o processamento imediatamente
@@ -76,6 +79,9 @@ async function enviarParaApi(data) {
     return new Promise((resolve, reject) => {
         const jsonData = JSON.stringify(data);
         
+        // Obtém o token da API do arquivo .env
+        const apiToken = process.env.API_TOKEN;
+        
         const options = {
             hostname: 'localhost',
             port: 3241,
@@ -83,7 +89,8 @@ async function enviarParaApi(data) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(jsonData)
+                'Content-Length': Buffer.byteLength(jsonData),
+                'X-API-Token': apiToken // Adiciona o token no cabeçalho
             }
         };
         

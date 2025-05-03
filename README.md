@@ -30,5 +30,21 @@ Ao todo, temos até agora 5 arquivos executáveis sendo eles
 
 5. checkalert_UP.cjs
     - Ainda sem código, o mesmo será usado para a verificação de novos alertas a cada 2 minutos
+# Sistema de Monitoramento com Puppeteer e WhatsApp
 
+## Configuração de Segurança da API
+
+O sistema inclui uma API HTTP para envio de mensagens via WhatsApp, com as seguintes medidas de segurança:
+
+### Requisitos de Segurança
+
+1. **Acesso Local**: A API aceita apenas conexões da própria máquina (localhost/127.0.0.1)
+2. **Autenticação por Token**: Todas as requisições precisam incluir o cabeçalho `X-API-Token` com o token configurado
+3. **Limitação de Taxa**: Número máximo de requisições por minuto para evitar sobrecarga
+4. **Validação de Entrada**: Verificação rigorosa dos dados recebidos
+5. **Logs de Segurança**: Registro de tentativas de acesso não autorizadas
+
+### Configuração
+
+Para configurar a segurança da API, adicione as seguintes variáveis ao arquivo `.env`:
 Os demais arquivos com a extensão .md, são arquivo que assim como esse, tem o intuito de auxiliar na execução de todas as tarefas que estamos usando nesse projeto, sento o mais importante depois desse (README.md), o arquivo PM2_execute.ms que está com os comandos e explicações para rodar toda a operação

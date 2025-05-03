@@ -7,16 +7,32 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const dotenv = require('dotenv');
+
+// Carrega as variáveis de ambiente do arquivo .env
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+// Debug para verificar se as variáveis foram carregadas
+console.log("Verificando variáveis de ambiente:");
+console.log(`ZABBIX_UP_URL: ${process.env.ZABBIX_UP_URL ? "Carregado" : "Não carregado"}`);
+console.log(`API_TOKEN: ${process.env.API_TOKEN ? "Carregado" : "Não carregado"}`);
+
+// Verifica se o token da API está disponível
+if (!process.env.API_TOKEN) {
+    console.error("❌ Token de API não encontrado no arquivo .env!");
+    console.error("Por favor, verifique se a variável API_TOKEN está configurada corretamente.");
+    process.exit(1);
+}
 
 /**
  * Configurações do Zabbix
  */
-const ZABBIX_LOGIN_URL = "http://192.168.126.132/zabbix/index.php";
-const ZABBIX_DASHBOARD_URL = "http://192.168.126.132/zabbix/zabbix.php?action=dashboard.view&ddreset=1";
-const USERNAME = "altsecadmin";
-const PASSWORD = "Core@2024";
-const Grupo_UP = '120363401279680998@g.us';
-const INTERNAL_GRUPO = '120363395485533355@g.us';
+const ZABBIX_LOGIN_URL = process.env.ZABBIX_UP_URL;
+const ZABBIX_DASHBOARD_URL = ZABBIX_LOGIN_URL.replace('/index.php', '/zabbix.php?action=dashboard.view&ddreset=1');
+const USERNAME = process.env.ZABBIX_UP_USERNAME;
+const PASSWORD = process.env.ZABBIX_UP_PASSWORD;
+const Grupo_UP = process.env.WHATSAPP_GRUPO_UP;
+const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
 
 /**
  * Detector de sistemas operacionais para identificar o caminho do executável do Google Chrome
@@ -53,6 +69,10 @@ async function startBrowser() {
 async function enviarParaApi(data) {
     return new Promise((resolve, reject) => {
         const jsonData = JSON.stringify(data);
+        
+        // Obtém o token da API do arquivo .env
+        const apiToken = process.env.API_TOKEN;
+        
         const options = {
             hostname: 'localhost',
             port: 3241,
@@ -60,23 +80,43 @@ async function enviarParaApi(data) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(jsonData)
+                'Content-Length': Buffer.byteLength(jsonData),
+                'X-API-Token': apiToken // Adiciona o token no cabeçalho
             }
         };
+        
         const req = http.request(options, (res) => {
             let responseData = '';
-            res.on('data', chunk => responseData += chunk);
+            
+            res.on('data', chunk => {
+                responseData += chunk;
+            });
+            
             res.on('end', () => {
                 try {
+                    if (!responseData) {
+                        reject(new Error('Resposta vazia do servidor'));
+                        return;
+                    }
+                    
                     const response = JSON.parse(responseData);
-                    if (response.success) resolve(response);
-                    else reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                    }
                 } catch (err) {
+                    console.error('Erro ao processar resposta:', err, 'Dados recebidos:', responseData);
                     reject(err);
                 }
             });
         });
-        req.on('error', reject);
+        
+        req.on('error', error => {
+            console.error('Erro na requisição HTTP:', error);
+            reject(error);
+        });
+        
         req.write(jsonData);
         req.end();
     });
