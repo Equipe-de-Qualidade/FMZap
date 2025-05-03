@@ -56,7 +56,7 @@ Todas as notificações são direcionadas para grupos específicos no WhatsApp, 
 
 ```bash
 # 1. Clone o repositório
-git clone [URL_DO_REPOSITÓRIO]
+git clone https://github.com/Equipe-de-Qualidade/FMZap.git
 cd fmzap
 
 # 2. Instale as dependências
