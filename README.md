@@ -47,7 +47,7 @@ Todas as notificações são direcionadas para grupos específicos no WhatsApp, 
 ### ⚙️ Pré-requisitos
 
 * **Node.js** >= v16.x
-* **NPM** ou **Yarn**
+* **NPM**
 * **PM2** (`npm install -g pm2`)
 
 ---
