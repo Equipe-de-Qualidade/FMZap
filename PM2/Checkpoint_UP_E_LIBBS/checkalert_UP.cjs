@@ -242,7 +242,7 @@ async function viewAlertsFirewall(page) {
  * Função para enviar alerta individual
  */
 async function sendAlertMessage(chatId, alert) {
-    const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
+    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
     process.stdout.write('\x07');

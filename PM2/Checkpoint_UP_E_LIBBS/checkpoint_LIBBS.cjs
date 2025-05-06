@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const dotenv = require('dotenv');
+const axios = require('axios');
 
 // Carrega as variáveis de ambiente do arquivo .env
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -23,6 +24,11 @@ const LIBBS_PASSWORD = process.env.LIBBS_PASSWORD;
 const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
 const LIBBS_CHAT_ID = process.env.WHATSAPP_GRUPO_LIBBS;
 const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
+
+const TEAMS_URL_WEBHULK = process.env.TEAMS_URL_WEBHULK;
+const LIBBS_CHAT_NAME = process.env.LIBBS_CHAT_NAME;
+
+
 
 /**
  * Iniciar o processamento imediatamente
@@ -212,8 +218,47 @@ async function checkLIBBSCheckpointAndSend() {
 
         await page.screenshot({ path: LIBBS_IMG_PATH, fullPage: true });
         console.log(`✅ Checkpoint salvo em: ${LIBBS_IMG_PATH}`);
+    
+        // Lê a imagem APÓS ser salva
+        const imageBuffer = fs.readFileSync(LIBBS_IMG_PATH);
+        const base64Image = imageBuffer.toString('base64');
+    
+        // Mensagem para WhatsApp e Teams
+        const dataHora = new Date().toLocaleTimeString('pt-br', {
+            timeZone: "America/Sao_Paulo",
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        });
+        const mensagem = `Checkpoint ${dataHora} - AWS\n\nEquipe BOC`;
+    
+        // Envia para WhatsApp
         await sendImageToWhatsAppLIBBS();
-
+    
+        // Prepara e envia para o Teams
+        const teamsMessage = {
+            "@type": "MessageCard",
+            "@context": "http://schema.org/extensions",
+            "themeColor": "0076D7",
+            "title": `Checkpoint LIBBS - ${new Date().toLocaleString('pt-BR')}`,
+            "text": mensagem,
+            "sections": [{
+                "images": [{
+                    "image": `data:image/png;base64,${base64Image}`
+                }]
+            }]
+        };
+    
+        try {
+                const response_teams = await axios.post(TEAMS_URL_WEBHULK, teamsMessage);
+                if (response_teams.status === 200) {
+                    console.log(`✅ Checkpoint enviado para o Teams (${LIBBS_CHAT_NAME})!`);
+                } else {
+                    console.log(`⚠️ Falha no envio ao Teams: Status ${response_teams.status}`);
+                }
+            } catch (error) {
+                console.error(`❌ Erro ao enviar para o Teams: ${error.message}`);
+            }
     } catch (error) {
         console.error("Erro ao capturar checkpoint na LIBBS:", error);
         const message = `❌ Erro ao capturar checkpoint na LIBBS: ${error.message}`;

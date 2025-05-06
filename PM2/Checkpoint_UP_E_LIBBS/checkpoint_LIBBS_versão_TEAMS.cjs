@@ -2,14 +2,15 @@
  * APIs importadas para a execução do código
  */
 require('module').globalPaths.push('../../node_modules');
-const qrcode = require('qrcode-terminal');
-const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const os = require('os');
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
-const { text } = require('stream/consumers');
+const http = require('http');
+const dotenv = require('dotenv');
 
+// Carrega as variáveis de ambiente do arquivo .env
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
  * Inicializando o cliente do WhatsApp Web
@@ -32,14 +33,15 @@ const client = new Client({
  */
 const LIBBS_SIGNIN_URL = "https://us-east-2.signin.aws.amazon.com/oauth?client_id=arn%3Aaws%3Asignin%3A%3A%3Aconsole%2Fcanvas&code_challenge=3q-gQ510uxdGe7iqxLZcFCXQTdtVoqW4GVbH_T8IPq0&code_challenge_method=SHA-256&response_type=code&redirect_uri=https%3A%2F%2Fconsole.aws.amazon.com%2Fconsole%2Fhome%3FhashArgs%3D%2523%26isauthcode%3Dtrue%26oauthStart%3D1739903593845%26state%3DhashArgsFromTB_us-east-2_5e33174176e041b7";
 const LIBBS_TARGET_URL = "https://sa-east-1.console.aws.amazon.com/drs/home?region=sa-east-1#/sourceServers";
-const LIBBS_ACCOUNT_ID = "348891279197";
-const LIBBS_USERNAME = "monitoramento2.core";
-const LIBBS_PASSWORD = "WsvRXv}]zeKGVY#]qps7";
+const LIBBS_ACCOUNT_ID = process.env.LIBBS_ACCOUNT_ID;
+const LIBBS_USERNAME = process.env.LIBBS_USERNAME;
+const LIBBS_PASSWORD = process.env.LIBBS_PASSWORD;
 const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
-const LIBBS_CHAT_ID = '120363395485533355@g.us';
+const LIBBS_CHAT_ID = process.env.WHATSAPP_GRUPO_LIBBS;
+const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
 
-const TEAMS_URL_WEBHULK = '';
-const LIBBS_CHAT_NAME = '';
+const TEAMS_URL_WEBHULK = 'https://coretechnologies.webhook.office.com/webhookb2/d15ee328-323d-4eeb-a13f-29e3fcd1c358@27a31f72-12f3-4def-a0be-5bb26be263bd/IncomingWebhook/f2e60d5111d34ec09d8227e66c98224b/ff882b4c-9a7e-452a-9979-012f65d2cf31/V2qefscvPDlc7K7WOcFOMX_klJ6ImB6Rm3BOrbX-N11Rk1';
+const LIBBS_CHAT_NAME = 'Equipe BOC';
 
 /**
  * Função auxiliar para aguardar um determinado tempo (em ms)
