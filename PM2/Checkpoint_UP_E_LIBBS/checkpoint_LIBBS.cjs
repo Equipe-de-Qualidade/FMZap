@@ -53,24 +53,33 @@ async function loginTeams(page) {
 /**
  * Função para enviar mensagem no canal
  */
-async function sendTeamsMessage(page, message) {
+async function sendTeamsMessageWithImage(page, message, imagePath) {
     try {
-        // Navegação para o time e canal específico
-        await page.waitForSelector(`div[data-tid="team-${TEAMS_TARGET_TEAM}"]`, { timeout: 30000 });
-        await page.click(`div[data-tid="team-${TEAMS_TARGET_TEAM}"]`);
+        // Localizar a caixa de texto
+        const textbox = await page.waitForSelector('div[role="textbox"]', { timeout: 30000 });
         
-        await page.waitForSelector(`button[title="${TEAMS_TARGET_CHANNEL}"]`, { timeout: 30000 });
-        await page.click(`button[title="${TEAMS_TARGET_CHANNEL}"]`);
-
-        // Digitação e envio da mensagem
-        await page.waitForSelector('div[role="textbox"]', { timeout: 30000 });
-        await page.type('div[role="textbox"]', message);
+        // Digitar a mensagem
+        await textbox.type(message);
+        
+        // Localizar o input de arquivo oculto
+        const fileInput = await page.waitForSelector('input[type="file"]', { 
+            timeout: 10000,
+            hidden: true
+        });
+        
+        // Fazer upload direto na caixa de mensagem
+        await fileInput.uploadFile(imagePath);
+        
+        // Aguardar pré-visualização da imagem
+        await page.waitForSelector('img[aria-label="Image preview"]', { timeout: 15000 });
+        
+        // Enviar a mensagem
         await page.keyboard.press('Enter');
         
-        console.log("Mensagem enviada no Teams");
+        console.log("Mensagem com imagem enviada com sucesso!");
         return true;
     } catch (error) {
-        console.error("Erro ao enviar mensagem:", error);
+        console.error("Erro no envio combinado:", error);
         return false;
     }
 }
