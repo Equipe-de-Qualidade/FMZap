@@ -31,7 +31,7 @@ const controleNumber = process.env.WHATSAPP_GRUPO_CONTROLE; // Grupo interno par
 /**
  * Variáveis globais e cache
  */
-let cacheFile = path.join(__dirname, 'cache_UP.json');
+let cacheFile = path.join(__dirname, 'cache_NIPPOKAR.json'); // Nome específico do cache
 const MIN_DURATION = 2; // minutos
 const MAX_DURATION = 7; // minutos
 
@@ -41,10 +41,10 @@ const MAX_DURATION = 7; // minutos
 async function enviarParaApi(data) {
     return new Promise((resolve, reject) => {
         const jsonData = JSON.stringify(data);
-        
+
         // Obtém o token da API do arquivo .env
         const apiToken = process.env.API_TOKEN;
-        
+
         const options = {
             hostname: 'localhost',
             port: 3241,
@@ -56,14 +56,14 @@ async function enviarParaApi(data) {
                 'X-API-Token': apiToken // Adiciona o token no cabeçalho
             }
         };
-        
+
         const req = http.request(options, (res) => {
             let responseData = '';
-            
+
             res.on('data', (chunk) => {
                 responseData += chunk;
             });
-            
+
             res.on('end', () => {
                 try {
                     const response = JSON.parse(responseData);
@@ -77,11 +77,11 @@ async function enviarParaApi(data) {
                 }
             });
         });
-        
+
         req.on('error', (error) => {
             reject(error);
         });
-        
+
         req.write(jsonData);
         req.end();
     });
@@ -124,8 +124,8 @@ function enqueueMessage({ chatId, message }) {
         message: message,
         tipo: 2
     })
-    .then(() => console.log(`Mensagem enviada para ${chatId}`))
-    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+        .then(() => console.log(`Mensagem enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
 
 /**
@@ -165,22 +165,50 @@ async function checkZabbixConnection(browser) {
         const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
         enqueueMessage({ chatId: controleNumber, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        return false;
+        return null;
     }
 }
 
 /**
- * Função auxiliar para converter duração (ex.: "3m20s", "1h2m") em minutos
+ * Função auxiliar para converter duração (ex.: "3m20s", "1h2m", "4m 39s") em minutos
  */
 function parseDurationToMinutes(durationStr) {
+    if (!durationStr || typeof durationStr !== 'string') {
+        console.log(`⚠️ Duração inválida: "${durationStr}"`);
+        return 0;
+    }
+
+    console.log(`🔍 Parseando duração: "${durationStr}"`);
+
     let hours = 0, minutes = 0, seconds = 0;
-    const matchH = durationStr.match(/(\d+)h/);
-    if (matchH) { hours = parseInt(matchH[1]); }
-    const matchM = durationStr.match(/(\d+)m/);
-    if (matchM) { minutes = parseInt(matchM[1]); }
-    const matchS = durationStr.match(/(\d+)s/);
-    if (matchS) { seconds = parseInt(matchS[1]); }
-    return hours * 60 + minutes + (seconds / 60);
+
+    // Remove espaços extras e normaliza
+    const normalized = durationStr.replace(/\s+/g, ' ').trim();
+
+    // Padrões possíveis:
+    // "4m 39s", "1h 2m", "45s", "2h", "30m"
+    const matchH = normalized.match(/(\d+)h/i);
+    if (matchH) {
+        hours = parseInt(matchH[1]);
+        console.log(`  Horas encontradas: ${hours}`);
+    }
+
+    const matchM = normalized.match(/(\d+)m(?!s)/i); // m mas não ms
+    if (matchM) {
+        minutes = parseInt(matchM[1]);
+        console.log(`  Minutos encontrados: ${minutes}`);
+    }
+
+    const matchS = normalized.match(/(\d+)s/i);
+    if (matchS) {
+        seconds = parseInt(matchS[1]);
+        console.log(`  Segundos encontrados: ${seconds}`);
+    }
+
+    const totalMinutes = hours * 60 + minutes + (seconds / 60);
+    console.log(`  Total em minutos: ${totalMinutes.toFixed(2)}`);
+
+    return totalMinutes;
 }
 
 /**
@@ -192,14 +220,47 @@ async function extractAlerts(page) {
     const alerts = await page.evaluate(() => {
         const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
         const alertData = [];
-        rows.forEach(row => {
+        rows.forEach((row, index) => {
             const cells = row.querySelectorAll('td');
+            console.log(`Row ${index}: ${cells.length} cells found`);
+
+            // Debug: log all cell contents
+            for (let i = 0; i < cells.length; i++) {
+                console.log(`  Cell ${i}: "${cells[i].innerText.trim()}"`);
+            }
+
             if (cells.length < 7) return;
-            const startTime = cells[0].innerText.trim();
-            const severity = cells[2].innerText.trim();
-            const host = cells[4].innerText.trim();
-            const problem = cells[5].innerText.trim();
-            const durationStr = cells[6].innerText.trim();
+
+            // Tenta diferentes posições para encontrar a duração correta
+            let durationStr = '';
+            let startTime = '';
+            let severity = '';
+            let host = '';
+            let problem = '';
+
+            // Procura pela duração no formato correto (Xm Ys ou Xh Ym Zs)
+            for (let i = 0; i < cells.length; i++) {
+                const cellText = cells[i].innerText.trim();
+                // Verifica se contém padrão de duração válido
+                if (cellText.match(/^\d+[hms](\s+\d+[ms])*$/) || cellText.match(/^\d+[hms]$/)) {
+                    durationStr = cellText;
+                    console.log(`Duration found in cell ${i}: "${durationStr}"`);
+                    break;
+                }
+            }
+
+            // Se não encontrou duração, tenta o padrão original
+            if (!durationStr) {
+                durationStr = cells[6].innerText.trim();
+                console.log(`Using default duration from cell 6: "${durationStr}"`);
+            }
+
+            // Extrai outros campos
+            startTime = cells[0].innerText.trim();
+            severity = cells[2].innerText.trim();
+            host = cells[4].innerText.trim();
+            problem = cells[5].innerText.trim();
+
             alertData.push({ host, problem, severity, startTime, durationStr });
         });
         return alertData;
@@ -221,7 +282,7 @@ async function viewAlerts(page) {
  * Função para enviar alerta individual
  */
 async function sendAlertMessage(chatId, alert) {
-    const message = `Notificamos o seguinte evento: \n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
+    const message = `Notificamos o seguinte evento:\n\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
     process.stdout.write('\x07');
@@ -238,7 +299,7 @@ async function sendMassiveMessage(controleNumber, count) {
 }
 
 /**
- * Função principal para processamento dos alertas
+ * Função principal para processamento dos alertas - LÓGICA CORRIGIDA
  */
 async function processAlerts() {
     const browser = await puppeteer.launch({
@@ -252,46 +313,94 @@ async function processAlerts() {
     });
 
     try {
-        let cache = loadCache();
-        let cacheSet = new Set(cache);
-        
         const page = await checkZabbixConnection(browser);
-        if (page === false) {
+        if (!page) {
             console.log('🛑 Conexão com Zabbix falhou. Finalizando execução.');
             return;
         }
-        
+
         const alerts = await viewAlerts(page);
 
         console.log("🟦 Resumo dos alertas:");
         const totalAlerts = alerts.length;
-        const eligibleAlerts = alerts.filter(alert => {
-            if (alert.severity.trim() === "Information") return false;
-            const durationMinutes = parseDurationToMinutes(alert.durationStr);
-            if (durationMinutes <= MIN_DURATION || durationMinutes > MAX_DURATION) return false;
-            const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-            if (cacheSet.has(uniqueKey)) return false;
-            return true;
-        });
-        console.log(`🔵 Alertas novos elegíveis: ${eligibleAlerts.length} (Total de alertas: ${totalAlerts})`);
+        console.log(`📊 Total de alertas encontrados: ${totalAlerts}`);
 
-        let newAlerts = eligibleAlerts.map(alert => {
-            const uniqueKey = `${alert.host}|${alert.problem}|${alert.startTime}`;
-            return { ...alert, uniqueKey };
+        // Carrega cache e cria Set para verificação rápida
+        let cache = loadCache();
+        let cacheSet = new Set(cache);
+
+        // Debug: mostrar todos os alertas encontrados
+        console.log('🔍 Detalhes dos alertas encontrados:');
+        alerts.forEach((alert, index) => {
+            const mins = parseDurationToMinutes(alert.durationStr);
+            console.log(`  [${index + 1}] Host: ${alert.host} | Problema: ${alert.problem} | Severidade: ${alert.severity} | Duração: ${alert.durationStr} (${mins.toFixed(1)}min)`);
         });
 
-        console.log(`🟢 Total de alertas novos elegíveis: ${newAlerts.length}`);
+        // Aplica filtros de elegibilidade seguindo a lógica do código funcional
+        let newAlerts = [];
 
-        if (newAlerts.length > 10) {
-            await sendMassiveMessage(controleNumber, newAlerts.length);
+        for (let alert of alerts) {
+            const key = `${alert.host}|${alert.problem}|${alert.startTime}`;
+
+            // Verifica se já está no cache
+            if (cacheSet.has(key)) {
+                console.log(`❌ Alerta já processado (cache): ${alert.host} - ${alert.problem}`);
+                continue;
+            }
+
+            // Filtra severidade Information
+            if (alert.severity.trim() === "Information") {
+                console.log(`❌ Alerta ignorado (Information): ${alert.host} - ${alert.problem}`);
+                continue;
+            }
+
+            // Filtra por duração
+            const mins = parseDurationToMinutes(alert.durationStr);
+            if (mins <= MIN_DURATION || mins > MAX_DURATION) {
+                console.log(`❌ Alerta fora do range de duração (${mins.toFixed(1)}min): ${alert.host} - ${alert.problem}`);
+                continue;
+            }
+
+            // Se chegou até aqui, é elegível
+            console.log(`✅ Alerta elegível: ${alert.host} - ${alert.problem} (${mins.toFixed(1)}min)`);
+            newAlerts.push({ ...alert, uniqueKey: key });
+        }
+
+        console.log(`🔵 Alertas novos elegíveis: ${newAlerts.length} (Total de alertas: ${totalAlerts})`);
+
+        // Deduplicação (caso haja duplicatas dentro do próprio resultado)
+        const map = {};
+        let hasDuplicates = false;
+        newAlerts.forEach(alert => {
+            if (map[alert.uniqueKey]) {
+                map[alert.uniqueKey].count = (map[alert.uniqueKey].count || 1) + 1;
+                hasDuplicates = true;
+            } else {
+                map[alert.uniqueKey] = alert;
+            }
+        });
+
+        if (hasDuplicates) {
+            console.log('⚠️ Detectadas duplicatas nos alertas');
+            enqueueMessage({ chatId: controleNumber, message: "⚠ Detectada duplicidade de alertas; enviando singularmente." });
+        }
+
+        const deduplicatedAlerts = Object.values(map);
+        console.log(`🟢 Total após deduplicação: ${deduplicatedAlerts.length}`);
+
+        // Decide entre envio individual ou massivo
+        if (deduplicatedAlerts.length > 10) {
+            await sendMassiveMessage(controleNumber, deduplicatedAlerts.length);
         } else {
-            for (let alert of newAlerts) {
+            for (let alert of deduplicatedAlerts) {
                 await sendAlertMessage(chatId, alert);
                 cacheSet.add(alert.uniqueKey);
             }
         }
 
+        // Salva o cache atualizado
         saveCache(Array.from(cacheSet));
+
     } catch (error) {
         console.error('Erro durante o processamento:', error);
     } finally {
@@ -305,7 +414,9 @@ console.log('⭐ Iniciando verificação de alertas...');
 processAlerts()
     .then(() => {
         console.log('✅ Processamento concluído com sucesso.');
+        process.exit(0);
     })
     .catch(error => {
         console.error('❌ Erro durante o processamento:', error);
+        process.exit(1);
     });
