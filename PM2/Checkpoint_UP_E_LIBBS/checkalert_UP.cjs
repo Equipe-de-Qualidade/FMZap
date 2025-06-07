@@ -8,8 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const dotenv = require('dotenv');
+const { exec } = require('child_process');
 
-// Carrega as variáveis de ambiente do arquivo .env
+// Carrega as variáveis de ambiente ANTES de usar
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
@@ -25,6 +26,7 @@ const URL_BASE = ZABBIX_LOGIN_URL.replace('/index.php', '');
 const URL_Gerais = `${URL_BASE}/zabbix.php?action=problem.view&page=1&filter_show=1&filter_groupids%5B%5D=83&filter_groupids%5B%5D=82&filter_groupids%5B%5D=87&filter_groupids%5B%5D=5&filter_groupids%5B%5D=56&filter_groupids%5B%5D=58&filter_groupids%5B%5D=57&filter_groupids%5B%5D=7&filter_groupids%5B%5D=59&filter_groupids%5B%5D=81&filter_groupids%5B%5D=60&filter_groupids%5B%5D=62&filter_groupids%5B%5D=79&filter_groupids%5B%5D=80&filter_groupids%5B%5D=78&filter_groupids%5B%5D=61&filter_groupids%5B%5D=64&filter_groupids%5B%5D=76&filter_groupids%5B%5D=75&filter_groupids%5B%5D=90&filter_groupids%5B%5D=94&filter_groupids%5B%5D=93&filter_groupids%5B%5D=89&filter_groupids%5B%5D=84&filter_groupids%5B%5D=15&filter_groupids%5B%5D=39&filter_groupids%5B%5D=40&filter_groupids%5B%5D=30&filter_groupids%5B%5D=112&filter_groupids%5B%5D=17&filter_groupids%5B%5D=41&filter_groupids%5B%5D=96&filter_groupids%5B%5D=42&filter_groupids%5B%5D=24&filter_groupids%5B%5D=33&filter_groupids%5B%5D=44&filter_groupids%5B%5D=35&filter_groupids%5B%5D=25&filter_groupids%5B%5D=113&filter_groupids%5B%5D=45&filter_groupids%5B%5D=37&filter_groupids%5B%5D=36&filter_groupids%5B%5D=26&filter_groupids%5B%5D=27&filter_groupids%5B%5D=28&filter_groupids%5B%5D=111&filter_groupids%5B%5D=98&filter_groupids%5B%5D=103&filter_groupids%5B%5D=99&filter_groupids%5B%5D=102&filter_groupids%5B%5D=104&filter_groupids%5B%5D=4&filter_application=&filter_name=&filter_severity=2&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1`;
 const URL_ControlM = `${URL_BASE}/zabbix.php?action=problem.view&page=1&filter_show=1&filter_hostids%5B%5D=10409&filter_application=&filter_name=&filter_severity=2&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1`;
 const URL_Firewall = `${URL_BASE}/zabbix.php?action=problem.view&page=1&filter_show=1&filter_hostids%5B%5D=10324&filter_application=&filter_name=&filter_severity=2&filter_inventory%5B0%5D%5Bfield%5D=type&filter_inventory%5B0%5D%5Bvalue%5D=&filter_evaltype=0&filter_tags%5B0%5D%5Btag%5D=&filter_tags%5B0%5D%5Boperator%5D=0&filter_tags%5B0%5D%5Bvalue%5D=&filter_show_tags=3&filter_tag_name_format=0&filter_tag_priority=&filter_set=1`;
+
 // Verificar se as variáveis de credenciais foram carregadas
 if (!process.env.ZABBIX_UP_USERNAME || !process.env.ZABBIX_UP_PASSWORD) {
     console.error("❌ Credenciais do Zabbix não encontradas no arquivo .env");
@@ -175,6 +177,7 @@ async function checkZabbixConnection(browser) {
         console.error('❌ Falha ao conectar ao Zabbix.');
         enqueueMessage({ chatId: controleNumber, message: "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!" });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
+        await alarm.criticalAlarm();    
         return null;
     }
 }
@@ -239,13 +242,72 @@ async function viewAlertsFirewall(page) {
 }
 
 /**
+ * Sistema sonoros de alertas
+ * 1 - Para severidade 
+ */
+async function alertBySeverity(severity, host, problem) {
+    switch(severity.toLowerCase()) {
+        case 'disaster':
+        case 'high':
+            await alarm.fullAlarm('critical', `CRÍTICO: ${host}`);
+            break;
+        case 'average':
+            await alarm.zabbixAlarm();
+            break;
+        case 'warning':
+            await alarm.emergencyAlarm(2000); // 2 segundos
+            break;
+        case 'information':
+            await alarm.systemBeep();
+            break;
+        default:
+            await alarm.zabbixAlarm();
+    }
+}
+
+/**
+ * 2 - Para multiplos alertas
+ */
+async function handleMultipleAlerts(alertCount) {
+    if (alertCount > 20) {
+        await alarm.fullAlarm('emergency', `${alertCount} ALERTAS CRÍTICOS!`);
+    } else if (alertCount > 10) {
+        await alarm.emergencyAlarm(3000);
+    } else {
+        await alarm.zabbixAlarm();
+    }
+}
+
+/**
+ * Alerta especificos
+ */
+async function customZabbixAlerts(alertType, alert) {
+    switch(alertType) {
+        case 'controlm':
+            console.log('🎛️ Alerta ControlM detectado');
+            await alarm.criticalAlarm(); // SOS para ControlM
+            break;
+        case 'firewall':
+            console.log('🔥 Alerta Firewall detectado');
+            await alarm.emergencyAlarm(2500);
+            break;
+        case 'gerais':
+            console.log('⚡ Alerta Geral detectado');
+            await alarm.zabbixAlarm();
+            break;
+        default:
+            await alarm.systemSoundAlarm();
+    }
+}
+
+/**
  * Função para enviar alerta individual
  */
 async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp.');
     enqueueMessage({ chatId, message });
-    process.stdout.write('\x07');
+    await alertBySeverity(alert.severity, alert.host, alert.problem);
 }
 
 /**
@@ -255,7 +317,7 @@ async function sendMassiveMessage(controleNumber, count) {
     const message = `⚠️ Foram detectados ${count} alertas novos de uma só vez. Envio individual cancelado. Verifique imediatamente! ⚠️\n\nEquipe BOC`;
     console.log('🟡 Preparando para enviar mensagem massiva:', message);
     enqueueMessage({ chatId: controleNumber, message });
-    process.stdout.write('\x07');
+    await alarm.fullAlarm('emergency', `${count} ALERTAS DETECTADOS!`);
 }
 
 /**
@@ -308,6 +370,7 @@ async function processAlerts() {
         const all = [...gerais, ...controlM, ...firewall];
         let newAlerts = [];
 
+
         for (let alert of all) {
             const key = `${alert.host}|${alert.problem}|${alert.startTime}`;
             if (cacheSet.has(key) || alert.severity.trim() === "Information") {
@@ -344,7 +407,15 @@ async function processAlerts() {
         } else {
             for (let alert of deduped) {
                 await sendAlertMessage(chatId, alert);
+                if (alert.host.includes('ControlM')) {
+                    await customZabbixAlerts('controlm', alert);
+                } else if (alert.host.includes('Firewall')) {
+                    await customZabbixAlerts('firewall', alert);
+                } else {
+                    await customZabbixAlerts('gerais', alert);
+                }
                 cacheSet.add(alert.uniqueKey);
+                await new Promise(resolve => setTimeout(resolve, 1000));
             }
         }
 
@@ -357,14 +428,321 @@ async function processAlerts() {
     }
 }
 
-// Iniciar o processamento dos alertas
-console.log('⭐ Iniciando verificação de alertas...');
-processAlerts()
-    .then(() => {
-        console.log('✅ Processamento concluído com sucesso.');
-        process.exit(0);
-    })
-    .catch(error => {
-        console.error('❌ Erro durante o processamento:', error);
-        process.exit(1);
-    });
+/**
+ * Função para testar o sistema de alarmes
+ */
+async function testAlarms() {
+    console.log('🧪 Testando sistema de alarmes...');
+    
+    const testAlert = {
+        host: 'srv-prod-01',
+        problem: 'High CPU utilization',
+        severity: 'High'
+    };
+    
+    await alertBySeverity(testAlert.severity, testAlert.host, testAlert.problem);
+}
+
+/**
+ * Função para processar novos alertas (wrapper para compatibilidade)
+ */
+async function processNewAlerts() {
+    return await processAlerts();
+}
+
+/**
+ * Para configurar alarmes silenciosos (apenas visual):
+ */
+async function silentMode(alert) {
+    await alarm.visualAlarm(`${alert.severity}: ${alert.host}`);
+}
+
+/**
+ * Para modo debug com alarmes:
+ */
+async function debugModeAlarm(message) {
+    console.log(`🐛 DEBUG: ${message}`);
+    await alarm.systemBeep(); // Beep simples para debug
+}
+
+class AlarmSystem {
+    constructor() {
+        this.platform = os.platform();
+        this.isLinux = this.platform === 'linux';
+        this.isWindows = this.platform === 'win32';
+        this.isMac = this.platform === 'darwin';
+        
+        console.log(`🔊 Sistema de alarmes inicializado para ${this.platform}`);
+    }
+
+    /**
+     * Executa comando de som baseado na plataforma
+     */
+    async executeSound(command) {
+        return new Promise((resolve, reject) => {
+            exec(command, (error, stdout, stderr) => {
+                if (error) {
+                    console.warn(`⚠️ Erro no alarme sonoro: ${error.message}`);
+                    resolve(false); // Não falha o processo por causa do som
+                } else {
+                    resolve(true);
+                }
+            });
+        });
+    }
+
+    /**
+     * Beep simples do sistema
+     */
+    async systemBeep() {
+        console.log('🔔 Beep do sistema');
+        
+        if (this.isLinux) {
+            await this.executeSound('echo -e "\\a"');
+        } else if (this.isWindows) {
+            await this.executeSound('echo ^G');
+        } else if (this.isMac) {
+            await this.executeSound('echo -e "\\a"');
+        }
+    }
+
+    /**
+     * Alarme para alertas do Zabbix (som moderado)
+     */
+    async zabbixAlarm() {
+        console.log('📊 Alarme Zabbix ativado');
+        
+        if (this.isLinux) {
+            // Tenta usar speaker-test ou beep
+            await this.executeSound('speaker-test -t sine -f 800 -l 1 -s 1 2>/dev/null || echo -e "\\a\\a\\a"');
+        } else if (this.isWindows) {
+            // PowerShell beep
+            await this.executeSound('powershell -c "[console]::beep(800,500)"');
+        } else if (this.isMac) {
+            // Say command para Mac
+            await this.executeSound('say "Zabbix Alert" --rate=200');
+        }
+    }
+
+    /**
+     * Alarme crítico (SOS - 3 beeps curtos, 3 longos, 3 curtos)
+     */
+    async criticalAlarm() {
+        console.log('🚨 ALARME CRÍTICO - SOS');
+        
+        if (this.isLinux) {
+            // Sequência SOS com speaker-test
+            const sosCommand = `
+                (speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.2) &
+                (sleep 0.3; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.2) &
+                (sleep 0.6; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.5) &
+                (sleep 1.1; speaker-test -t sine -f 1000 -l 3 -s 1 2>/dev/null; sleep 0.5) &
+                (sleep 2.0; speaker-test -t sine -f 1000 -l 3 -s 1 2>/dev/null; sleep 0.5) &
+                (sleep 2.9; speaker-test -t sine -f 1000 -l 3 -s 1 2>/dev/null; sleep 0.5) &
+                (sleep 3.8; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.2) &
+                (sleep 4.1; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.2) &
+                (sleep 4.4; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null) &
+                wait
+            `;
+            await this.executeSound(sosCommand);
+        } else if (this.isWindows) {
+            // SOS com PowerShell
+            await this.executeSound(`
+                powershell -c "
+                [console]::beep(1000,300); Start-Sleep -m 200;
+                [console]::beep(1000,300); Start-Sleep -m 200;
+                [console]::beep(1000,300); Start-Sleep -m 500;
+                [console]::beep(1000,800); Start-Sleep -m 200;
+                [console]::beep(1000,800); Start-Sleep -m 200;
+                [console]::beep(1000,800); Start-Sleep -m 500;
+                [console]::beep(1000,300); Start-Sleep -m 200;
+                [console]::beep(1000,300); Start-Sleep -m 200;
+                [console]::beep(1000,300);"
+            `);
+        } else if (this.isMac) {
+            await this.executeSound('say "S O S Critical Alert" --rate=150');
+        }
+    }
+
+    /**
+     * Alarme de emergência com duração customizada
+     */
+    async emergencyAlarm(duration = 3000) {
+        console.log(`🚨 Alarme de emergência (${duration}ms)`);
+        
+        if (this.isLinux) {
+            const seconds = Math.ceil(duration / 1000);
+            await this.executeSound(`speaker-test -t sine -f 1200 -l ${seconds} -s 1 2>/dev/null || echo -e "\\a\\a\\a\\a\\a"`);
+        } else if (this.isWindows) {
+            await this.executeSound(`powershell -c "[console]::beep(1200,${duration})"`);
+        } else if (this.isMac) {
+            await this.executeSound('say "Emergency Alert" --rate=100');
+        }
+    }
+
+    /**
+     * Alarme completo com mensagem personalizada
+     */
+    async fullAlarm(type = 'alert', message = 'System Alert') {
+        console.log(`🔥 Alarme completo: ${type} - ${message}`);
+        
+        switch (type.toLowerCase()) {
+            case 'critical':
+                await this.criticalAlarm();
+                break;
+            case 'emergency':
+                await this.emergencyAlarm(4000);
+                break;
+            case 'warning':
+                await this.zabbixAlarm();
+                break;
+            default:
+                await this.systemBeep();
+        }
+
+        // Mensagem adicional para sistemas com TTS
+        if (this.isMac) {
+            await this.executeSound(`say "${message}" --rate=180`);
+        } else if (this.isWindows) {
+            // Windows TTS se disponível
+            await this.executeSound(`powershell -c "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('${message}')"`);
+        }
+    }
+
+    /**
+     * Alarme baseado na severidade do Zabbix
+     */
+    async severityAlarm(severity, host = '', problem = '') {
+        const severityLower = severity.toLowerCase();
+        
+        console.log(`🎯 Alarme por severidade: ${severity} - ${host}`);
+        
+        switch (severityLower) {
+            case 'disaster':
+                await this.fullAlarm('critical', `Disaster on ${host}`);
+                break;
+            case 'high':
+                await this.criticalAlarm();
+                break;
+            case 'average':
+                await this.emergencyAlarm(2000);
+                break;
+            case 'warning':
+                await this.zabbixAlarm();
+                break;
+            case 'information':
+                await this.systemBeep();
+                break;
+            default:
+                await this.zabbixAlarm();
+        }
+    }
+
+    /**
+     * Alarme visual (apenas logs, sem som)
+     */
+    async visualAlarm(message) {
+        console.log(`👁️ ALERTA VISUAL: ${message}`);
+        console.log('🔔'.repeat(50));
+        console.log(`   ${message.toUpperCase()}   `);
+        console.log('🔔'.repeat(50));
+    }
+
+    /**
+     * Som do sistema genérico
+     */
+    async systemSoundAlarm() {
+        console.log('🔊 Som do sistema genérico');
+        
+        if (this.isLinux) {
+            await this.executeSound('speaker-test -t sine -f 600 -l 2 -s 1 2>/dev/null || echo -e "\\a\\a"');
+        } else if (this.isWindows) {
+            await this.executeSound('powershell -c "[console]::beep(600,1000)"');
+        } else if (this.isMac) {
+            await this.executeSound('say "System Alert"');
+        }
+    }
+
+    /**
+     * Teste de todos os alarmes
+     */
+    async testAllAlarms() {
+        console.log('🧪 Testando todos os alarmes...');
+        
+        console.log('1. Beep simples...');
+        await this.systemBeep();
+        await this.sleep(1000);
+        
+        console.log('2. Alarme Zabbix...');
+        await this.zabbixAlarm();
+        await this.sleep(1000);
+        
+        console.log('3. Alarme de emergência...');
+        await this.emergencyAlarm(1500);
+        await this.sleep(1000);
+        
+        console.log('4. Alarme crítico (SOS)...');
+        await this.criticalAlarm();
+        await this.sleep(2000);
+        
+        console.log('✅ Teste de alarmes concluído!');
+    }
+
+    /**
+     * Utilitário para pausas
+     */
+    async sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    /**
+     * Verifica se o sistema de som está disponível
+     */
+    async checkSoundSystem() {
+        console.log('🔍 Verificando sistema de som...');
+        
+        let available = false;
+        
+        if (this.isLinux) {
+            available = await this.executeSound('which speaker-test > /dev/null 2>&1');
+            if (!available) {
+                console.log('ℹ️ speaker-test não encontrado, usando beep básico');
+            }
+        } else if (this.isWindows) {
+            available = true; // PowerShell geralmente está disponível
+        } else if (this.isMac) {
+            available = await this.executeSound('which say > /dev/null 2>&1');
+        }
+        
+        console.log(`🔊 Sistema de som ${available ? 'disponível' : 'limitado'}`);
+        return available;
+    }
+}
+
+/**
+ * Exporta as funções principais
+ */
+module.exports = {
+    AlarmSystem,
+    alertBySeverity,
+    handleMultipleAlerts,
+    customZabbixAlerts,
+    processNewAlerts,
+    testAlarms,
+    silentMode,
+    debugModeAlarm
+};
+
+// Iniciar o processamento dos alertas apenas se for executado diretamente
+if (require.main === module) {
+    console.log('⭐ Iniciando verificação de alertas...');
+    processAlerts()
+        .then(() => {
+            console.log('✅ Processamento concluído com sucesso.');
+            process.exit(0);
+        })
+        .catch(error => {
+            console.error('❌ Erro durante o processamento:', error);
+            process.exit(1);
+        });
+}
