@@ -2,294 +2,275 @@
  * APIs importadas para a execução do código
  */
 require('module').globalPaths.push('../../node_modules');
-const puppeteer = require('puppeteer-extra');
-const StealthPlugin = require('puppeteer-extra-plugin-stealth');
+const os = require('os');
+const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
+const http = require('http');
 const dotenv = require('dotenv');
 
-// Configuração de plugins
-puppeteer.use(StealthPlugin());
+// Carrega as variáveis de ambiente do arquivo .env
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
- * Caminhos de armazenamento
+ * Configurações específicas da LIBBS
  */
-const COOKIES_PATH = path.resolve(__dirname, 'teams_cookies.json');
-const USER_DATA_DIR = path.resolve(__dirname, 'teams_user_data');
+const LIBBS_SIGNIN_URL = "https://us-east-2.signin.aws.amazon.com/oauth?client_id=arn%3Aaws%3Asignin%3A%3A%3Aconsole%2Fcanvas&code_challenge=3q-gQ510uxdGe7iqxLZcFCXQTdtVoqW4GVbH_T8IPq0&code_challenge_method=SHA-256&response_type=code&redirect_uri=https%3A%2F%2Fconsole.aws.amazon.com%2Fconsole%2Fhome%3FhashArgs%3D%2523%26isauthcode%3Dtrue%26oauthStart%3D1739903593845%26state%3DhashArgsFromTB_us-east-2_5e33174176e041b7";
+const LIBBS_TARGET_URL = "https://sa-east-1.console.aws.amazon.com/drs/home?region=sa-east-1#/sourceServers";
+const LIBBS_ACCOUNT_ID = process.env.LIBBS_ACCOUNT_ID;
+const LIBBS_USERNAME = process.env.LIBBS_USERNAME;
+const LIBBS_PASSWORD = process.env.LIBBS_PASSWORD;
+const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
+const LIBBS_CHAT_ID = process.env.WHATSAPP_GRUPO_LIBBS;
+const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
 
 /**
- * Configurações do Teams
+ * Iniciar o processamento imediatamente
  */
-const TEAMS_URL = "https://teams.microsoft.com/";
-const TEAMS_USER = process.env.TEAMS_USER;
-const TEAMS_PASS = process.env.TEAMS_PASS;
-const TEAMS_TARGET_TEAM = process.env.TEAMS_TARGET_TEAM;
-const TEAMS_TARGET_CHANNEL = process.env.TEAMS_TARGET_CHANNEL;
-const LIBBS_IMG_PATH = process.env.LIBBS_IMG_PATH; 
+console.log('🟩 Iniciando o checkpoint da LIBBS...');
+checkLIBBSCheckpointAndSend()
+    .then(() => {
+        console.log('🟩 Checkpoint concluído.');
+        process.exit(0);
+    })
+    .catch(error => {
+        console.error('🔴 Erro na execução do checkpoint:', error);
+        process.exit(1);
+    });
 
 /**
- * Função de login no Teams com persistência de sessão
+ * Função auxiliar para aguardar um determinado tempo (em ms)
  */
-async function loginTeams(page) {
+function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
+ * Realiza o login na LIBBS utilizando a nova experiência.
+ */
+async function loginLIBBS(page) {
     try {
-        // Tenta carregar cookies salvos
-        if (fs.existsSync(COOKIES_PATH)) {
-            const cookies = JSON.parse(fs.readFileSync(COOKIES_PATH));
-            await page.setCookie(...cookies);
-            console.log("Cookies carregados da sessão anterior");
-        }
+        await page.waitForSelector('#account', { timeout: 30000 });
+        await page.type('#account', LIBBS_ACCOUNT_ID);
 
-        await page.goto(TEAMS_URL, { waitUntil: 'networkidle2', timeout: 60000 });
+        await page.waitForSelector('#username', { timeout: 30000 });
+        await page.type('#username', LIBBS_USERNAME);
 
-        // Verifica se já está logado
-        const needsLogin = await page.$('input[type="email"]') !== null;
-        
-        if (!needsLogin) {
-            console.log("Sessão anterior válida detectada");
-            return true;
-        }
+        await page.waitForSelector('#password', { timeout: 30000 });
+        await page.type('#password', LIBBS_PASSWORD);
 
-        // Fluxo de login
-        await page.waitForSelector('input[type="email"]', { timeout: 30000 });
-        await page.type('input[type="email"]', TEAMS_USER);
-        await page.click('input[type="submit"]');
+        await page.waitForSelector('#signin_button', { timeout: 30000 });
+        await page.click('#signin_button');
 
-        await page.waitForSelector('input[type="password"]', { timeout: 30000 });
-        await page.type('input[type="password"]', TEAMS_PASS);
-        await page.click('input[type="submit"]');
+        await page.waitForFunction(() => window.location.href.includes("console.aws.amazon.com"), { timeout: 30000 });
 
-        // Trata o prompt "Manter conectado"
-        try {
-            await page.waitForSelector('#idBtn_Back', { timeout: 10000 });
-            await page.click('#idBtn_Back');
-        } catch (e) {
-            console.log("Prompt 'Manter conectado' não apareceu");
-        }
-
-        // Aguarda carregamento completo do Teams
-        await page.waitForSelector('div.left-rail', { timeout: 60000 });
-        console.log("Login no Teams realizado com sucesso");
-
-        // Salva os novos cookies
-        const cookies = await page.cookies();
-        fs.writeFileSync(COOKIES_PATH, JSON.stringify(cookies, null, 2));
-        console.log("Cookies salvos com sucesso");
-
+        console.log("Login na LIBBS realizado com sucesso");
         return true;
     } catch (error) {
-        console.error("Falha no login do Teams:", error);
+        console.error("Falha no login da LIBBS:", error);
         return false;
     }
 }
 
 /**
- * Navega até o canal específico
+ * Função para enviar mensagem para a API WhatsApp
  */
-async function navigateToChannel(page) {
-    try {
-        console.log(`Navegando para o time: ${TEAMS_TARGET_TEAM} e canal: ${TEAMS_TARGET_CHANNEL}`);
-        
-        // Aguarda a barra lateral de times carregar
-        await page.waitForSelector('div.team-list', { timeout: 60000 });
-        
-        // Localiza o time pelo nome
-        const teamXPath = `//span[contains(@class, 'team-name') and text()='${TEAMS_TARGET_TEAM}']`;
-        await page.waitForXPath(teamXPath, { timeout: 30000 });
-        const [teamElement] = await page.$x(teamXPath);
-        
-        if (!teamElement) {
-            throw new Error(`Time '${TEAMS_TARGET_TEAM}' não encontrado`);
-        }
-        
-        // Clica no time
-        await teamElement.click();
-        console.log(`Time '${TEAMS_TARGET_TEAM}' selecionado`);
-        
-        // Aguarda o carregamento dos canais
-        await page.waitForTimeout(5000);
-        await page.waitForSelector('div.channel-list', { timeout: 30000 });
-        
-        // Localiza o canal pelo nome
-        const channelXPath = `//span[contains(@class, 'channel-name') and text()='${TEAMS_TARGET_CHANNEL}']`;
-        await page.waitForXPath(channelXPath, { timeout: 30000 });
-        const [channelElement] = await page.$x(channelXPath);
-        
-        if (!channelElement) {
-            throw new Error(`Canal '${TEAMS_TARGET_CHANNEL}' não encontrado`);
-        }
-        
-        // Clica no canal
-        await channelElement.click();
-        console.log(`Canal '${TEAMS_TARGET_CHANNEL}' selecionado`);
-        
-        // Aguarda o carregamento da área de mensagens
-        await page.waitForSelector('div.message-list', { timeout: 60000 });
-        console.log("Navegação para o canal concluída com sucesso");
-        return true;
-    } catch (error) {
-        console.error("Erro na navegação para o canal:", error);
-        return false;
-    }
+async function enviarParaApi(data) {
+    return new Promise((resolve, reject) => {
+        const jsonData = JSON.stringify(data);
+
+        // Obtém o token da API do arquivo .env
+        const apiToken = process.env.API_TOKEN;
+
+        const options = {
+            hostname: 'localhost',
+            port: 3241,
+            path: '/',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(jsonData),
+                'X-API-Token': apiToken // Adiciona o token no cabeçalho
+            }
+        };
+
+        const req = http.request(options, (res) => {
+            let responseData = '';
+
+            res.on('data', (chunk) => {
+                responseData += chunk;
+            });
+
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(responseData);
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+
+        req.on('error', (error) => {
+            reject(error);
+        });
+
+        req.write(jsonData);
+        req.end();
+    });
 }
 
 /**
- * Função para enviar mensagem no canal com etapa "Start a post"
+ * Função para envio de mensagens de texto
  */
-async function sendTeamsMessageWithImage(page, message, imagePath) {
-    try {
-        console.log("Preparando para enviar mensagem com imagem...");
+function enqueueMessage({ chatId, message }) {
+    enviarParaApi({
+        groupId: chatId,
+        message: message,
+        tipo: 1
+    })
+    .then(() => console.log(`Mensagem enviada para ${chatId}`))
+    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
 
-        // Passo 1: Clicar em "Start a post" (ou equivalente em português)
+/**
+ * Função para enviar mensagem com imagem ao WhatsApp
+ */
+async function enviarMensagem(screenshotPath, captionMessage, chatId, tentativas = 3) {
+    for (let i = 0; i < tentativas; i++) {
         try {
-            // Tenta encontrar o botão em inglês ou português
-            const startPostSelector = 'button:has-text("Start a post"), button:has-text("Iniciar uma publicação")';
-            await page.waitForSelector(startPostSelector, { timeout: 15000 });
-            await page.click(startPostSelector);
-            console.log("Clicou em 'Start a post'");
-            
-            // Aguarda o modal de postagem abrir
-            await page.waitForSelector('div[aria-label="Start a post"], div[aria-label="Iniciar uma publicação"]', 
-                                     { timeout: 30000 });
+            await enviarParaApi({
+                groupId: chatId,
+                message: captionMessage,
+                imagePath: screenshotPath,
+                tipo: 1
+            });
+            console.log(`✅ Mensagem enviada para o grupo ${chatId} com a legenda: ${captionMessage}`);
+            return;
         } catch (error) {
-            console.log("Botão 'Start a post' não encontrado, tentando enviar diretamente...");
+            console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
+            await wait(3000);
         }
-
-        // Passo 2: Localizar e focar na área de texto
-        const textboxSelector = 'div[role="textbox"][data-tid="ckeditor"]';
-        await page.waitForSelector(textboxSelector, { timeout: 60000 });
-        const textbox = await page.$(textboxSelector);
-        await textbox.click();
-        await page.waitForTimeout(1000);
-        console.log("Caixa de texto focada");
-
-        // Passo 3: Digitar a mensagem
-        await page.keyboard.type(message, { delay: 50 });
-        console.log("Mensagem digitada");
-
-        // Passo 4: Clicar no botão de anexo
-        const attachButtonSelector = 'button[aria-label="Anexar"], button[aria-label="Attach"]';
-        await page.waitForSelector(attachButtonSelector, { timeout: 30000 });
-        await page.click(attachButtonSelector);
-        console.log("Botão de anexo clicado");
-
-        // Passo 5: Selecionar opção de upload
-        const uploadOptionSelector = 'button[name="Upload from my device"], button[name="Carregar do meu dispositivo"]';
-        await page.waitForSelector(uploadOptionSelector, { timeout: 20000 });
-        await page.click(uploadOptionSelector);
-        console.log("Opção de upload selecionada");
-
-        // Passo 6: Fazer upload da imagem
-        const fileInputSelector = 'input[type="file"][accept="*"]';
-        await page.waitForSelector(fileInputSelector, { timeout: 30000 });
-        const fileInput = await page.$(fileInputSelector);
-        await fileInput.uploadFile(imagePath);
-        console.log("Imagem enviada para upload");
-
-        // Passo 7: Aguardar upload completar
-        await page.waitForSelector('div.file-download-card', { timeout: 60000 });
-        console.log("Upload da imagem completado");
-
-        // Passo 8: Enviar a mensagem
-        const sendButtonSelector = 'button[aria-label="Enviar"]:not([disabled]), button[aria-label="Send"]:not([disabled])';
-        await page.waitForSelector(sendButtonSelector, { timeout: 30000 });
-        await page.click(sendButtonSelector);
-        console.log("Botão enviar clicado");
-
-        // Passo 9: Aguardar confirmação de envio
-        await page.waitForFunction(() => {
-            const sendButton = document.querySelector('button[aria-label="Enviar"], button[aria-label="Send"]');
-            return sendButton && sendButton.disabled;
-        }, { timeout: 30000 });
-
-        // Passo 10: Verificar se a mensagem foi enviada
-        await page.waitForXPath(
-            `//div[contains(@class, "message-body") and contains(., "${message.substring(0, 20)}")]`,
-            { timeout: 30000 }
-        );
-        
-        console.log("✅ Mensagem com imagem enviada com sucesso!");
-        return true;
-    } catch (error) {
-        console.error("❌ Erro no envio combinado:", error);
-        
-        // Captura screenshot do erro
-        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-        const screenshotPath = `erro_envio_${timestamp}.png`;
-        try {
-            await page.screenshot({ path: screenshotPath, fullPage: true });
-            console.log(`📸 Captura de tela do erro salva como '${screenshotPath}'`);
-        } catch (e) {
-            console.error("❌ Falha ao capturar screenshot do erro:", e);
-        }
-        
-        return false;
     }
+    console.error("⚠️ Todas as tentativas de envio falharam.");
 }
 
 /**
- * Fluxo principal com persistência de sessão
+ * Fluxo principal para capturar o checkpoint da LIBBS e enviar a imagem via WhatsApp.
  */
-async function main() {
-    // Cria diretório para dados de usuário se não existir
-    if (!fs.existsSync(USER_DATA_DIR)) {
-        fs.mkdirSync(USER_DATA_DIR, { recursive: true });
-    }
-
+async function checkLIBBSCheckpointAndSend() {
     const browser = await puppeteer.launch({
-        headless: false,
-        userDataDir: USER_DATA_DIR,
+        headless: true,
+        defaultViewport: null,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
-            '--window-size=1400,900',
+            '--window-size=1920,1080',
             '--disable-infobars',
-            '--disable-dev-shm-usage',
-            '--lang=pt-BR',
-            '--start-maximized'
-        ],
-        defaultViewport: null
+            '--disable-blink-features=AutomationControlled'
+        ]
     });
 
     const page = await browser.newPage();
-    
-    // Configurações adicionais
-    await page.setDefaultNavigationTimeout(120000);
-    await page.setDefaultTimeout(60000);
-    
+    await page.setViewport({ width: 1920, height: 1080 });
+
     try {
-        // Login no Teams
-        const loggedIn = await loginTeams(page);
-        if (!loggedIn) throw new Error("Falha no login");
+        const response = await page.goto(LIBBS_SIGNIN_URL, { waitUntil: 'networkidle2' });
+        if (!response || !response.ok()) {
+            console.error("❌ Erro ao conectar na AWS");
+            throw new Error("Erro ao conectar na AWS");
+        }
 
-        // Navegação para o canal específico
-        const navigated = await navigateToChannel(page);
-        if (!navigated) throw new Error("Falha na navegação para o canal");
+        await wait(10000);
+        const loggedIn = await loginLIBBS(page);
 
-        // Aguarda mais tempo para garantir que tudo está carregado
-        await page.waitForTimeout(5000);
+        if (!loggedIn) {
+            console.error("Não foi possível logar na LIBBS. Abortando checkpoint.");
+            const message = `❌ Não foi possível logar na LIBBS. Abortando checkpoint.`;
+            enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+            return;
+        }
 
-        // Envio COMBINADO de texto + imagem inline
-        const messageSent = await sendTeamsMessageWithImage(
-            page,
-            "Checkpoint LIBBS realizado com sucesso ✅\n\n",
-            LIBBS_IMG_PATH
-        );
+        await wait(10000);
+        await page.goto(LIBBS_TARGET_URL, { waitUntil: 'networkidle2' });
+        await wait(10000);
 
-        if (!messageSent) throw new Error("Falha no envio da mensagem");
+        await page.evaluate(() => {
+            document.body.style.zoom = '75%';
+        });
+        await wait(2000);
+        await acceptCookiesIfPresent(page);
 
-        console.log("🎉 Processo concluído com sucesso!");
+        const imgDir = path.dirname(LIBBS_IMG_PATH);
+        if (!fs.existsSync(imgDir)) {
+            fs.mkdirSync(imgDir, { recursive: true });
+        }
+
+        await page.screenshot({ path: LIBBS_IMG_PATH, fullPage: true });
+        console.log(`✅ Checkpoint salvo em: ${LIBBS_IMG_PATH}`);
+        await sendImageToWhatsAppLIBBS();
 
     } catch (error) {
-        console.error("🔥 Erro crítico:", error);
+        console.error("Erro ao capturar checkpoint na LIBBS:", error);
+        const message = `❌ Erro ao capturar checkpoint na LIBBS: ${error.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
     } finally {
-        // Mantém o navegador aberto para depuração
-        // await browser.close();
+        await browser.close();
     }
 }
 
 /**
- * Iniciar processo
+ * Verifica se o botão "Accept all cookies" está presente e clica nele.
  */
-console.log('🚀 Iniciando automação do Teams...');
-main();
+async function acceptCookiesIfPresent(page) {
+    try {
+        await page.waitForSelector('[data-id="awsccc-cb-btn-accept"]', { timeout: 5000 });
+        await page.evaluate(() => {
+            const btn = document.querySelector('[data-id="awsccc-cb-btn-accept"]');
+            if (btn) {
+                btn.scrollIntoView();
+                btn.click();
+            }
+        });
+        console.log("Botão de Accept Cookies encontrado e clicado.");
+        await wait(2000);
+    } catch (error) {
+        console.log("Botão de Accept Cookies não encontrado ou ocorreu erro:", error);
+        const message = `⚠️ Botão de Accept Cookies não encontrado ou ocorreu erro: ${error.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+    }
+}
+
+/**
+ * Envia a imagem do checkpoint da LIBBS para o grupo do WhatsApp.
+ */
+async function sendImageToWhatsAppLIBBS() {
+    console.log(`Preparando para enviar checkpoint da LIBBS para o grupo ${LIBBS_CHAT_ID}`);
+    if (!fs.existsSync(LIBBS_IMG_PATH)) {
+        console.log('❌ Arquivo de imagem não encontrado!');
+        return;
+    }
+
+    try {
+        const dataHora = new Date().toLocaleTimeString('pt-br', {
+            timeZone: "America/Sao_Paulo",
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        });
+
+        const mensagem = `Checkpoint ${dataHora} - AWS\n\nEquipe BOC`;
+        console.log('Enviando imagem e mensagem...');
+
+        await enviarMensagem(LIBBS_IMG_PATH, mensagem, LIBBS_CHAT_ID);
+        console.log(`✅ Checkpoint da LIBBS enviado com sucesso para ${LIBBS_CHAT_ID}!`);
+    } catch (err) {
+        console.error('❌ Erro ao enviar imagem:', err);
+        const message = `❌ Erro ao enviar imagem do checkpoint da LIBBS: ${err.message}`;
+        enqueueMessage({ chatId: INTERNAL_GRUPO, message });
+    }
+}
