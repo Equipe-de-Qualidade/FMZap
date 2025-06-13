@@ -10,6 +10,7 @@ const http = require('http');
 const dotenv = require('dotenv');
 const { exec } = require('child_process');
 
+
 // Carrega as variáveis de ambiente ANTES de usar
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -177,7 +178,6 @@ async function checkZabbixConnection(browser) {
         console.error('❌ Falha ao conectar ao Zabbix.');
         enqueueMessage({ chatId: controleNumber, message: "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!" });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
-        await alarm.criticalAlarm();    
         return null;
     }
 }
@@ -483,100 +483,92 @@ class AlarmSystem {
             exec(command, (error, stdout, stderr) => {
                 if (error) {
                     console.warn(`⚠️ Erro no alarme sonoro: ${error.message}`);
-                    resolve(false); // Não falha o processo por causa do som
+                    resolve(false);
                 } else {
                     resolve(true);
                 }
             });
         });
     }
-
     /**
      * Beep simples do sistema
      */
     async systemBeep() {
         console.log('🔔 Beep do sistema');
         
-        if (this.isLinux) {
-            await this.executeSound('echo -e "\\a"');
+        if (this.isLinux || this.isMac) {
+            // Caractere BEL para beep nativo do terminal
+            process.stdout.write('\x07');
+            // Comando alternativo para sistemas com 'beep' instalado
+            await this.executeSound('(echo -e "\\a" || beep) 2>/dev/null');
         } else if (this.isWindows) {
-            await this.executeSound('echo ^G');
-        } else if (this.isMac) {
-            await this.executeSound('echo -e "\\a"');
+            // PowerShell para CMD e Terminal do Windows
+            await this.executeSound(
+                'powershell.exe "[console]::beep(800, 300)"'
+            );
         }
     }
-
     /**
      * Alarme para alertas do Zabbix (som moderado)
      */
     async zabbixAlarm() {
         console.log('📊 Alarme Zabbix ativado');
         
-        if (this.isLinux) {
-            // Tenta usar speaker-test ou beep
-            await this.executeSound('speaker-test -t sine -f 800 -l 1 -s 1 2>/dev/null || echo -e "\\a\\a\\a"');
+        if (this.isLinux || this.isMac) {
+            // Série de beeps do terminal
+            process.stdout.write('\x07\x07\x07');
+            await this.executeSound('(echo -e "\\a\\a\\a" || beep -r 3) 2>/dev/null');
         } else if (this.isWindows) {
-            // PowerShell beep
-            await this.executeSound('powershell -c "[console]::beep(800,500)"');
-        } else if (this.isMac) {
-            // Say command para Mac
-            await this.executeSound('say "Zabbix Alert" --rate=200');
+            await this.executeSound(
+                'powershell.exe "1..3 | % { [console]::beep(800, 200); Start-Sleep -Milliseconds 200 }"'
+            );
         }
     }
+
 
     /**
      * Alarme crítico (SOS - 3 beeps curtos, 3 longos, 3 curtos)
      */
-    async criticalAlarm() {
+       async criticalAlarm() {
         console.log('🚨 ALARME CRÍTICO - SOS');
         
-        if (this.isLinux) {
-            // Sequência SOS com speaker-test
-            const sosCommand = `
-                (speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.2) &
-                (sleep 0.3; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.2) &
-                (sleep 0.6; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.5) &
-                (sleep 1.1; speaker-test -t sine -f 1000 -l 3 -s 1 2>/dev/null; sleep 0.5) &
-                (sleep 2.0; speaker-test -t sine -f 1000 -l 3 -s 1 2>/dev/null; sleep 0.5) &
-                (sleep 2.9; speaker-test -t sine -f 1000 -l 3 -s 1 2>/dev/null; sleep 0.5) &
-                (sleep 3.8; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.2) &
-                (sleep 4.1; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null; sleep 0.2) &
-                (sleep 4.4; speaker-test -t sine -f 1000 -l 1 -s 1 2>/dev/null) &
-                wait
-            `;
-            await this.executeSound(sosCommand);
+        if (this.isLinux || this.isMac) {
+            // Padrão SOS: ... --- ...
+            process.stdout.write('\x07\x07\x07'); // 3 curtos
+            await new Promise(resolve => setTimeout(resolve, 300));
+            process.stdout.write('\x07\x07\x07'); // 3 longos
+            await new Promise(resolve => setTimeout(resolve, 500));
+            process.stdout.write('\x07\x07\x07'); // 3 curtos
+            
+            // Comando alternativo
+            await this.executeSound('(echo -e "\\a\\a\\a" && sleep 0.3 && echo -e "\\a\\a\\a" && sleep 0.5 && echo -e "\\a\\a\\a")');
         } else if (this.isWindows) {
-            // SOS com PowerShell
-            await this.executeSound(`
-                powershell -c "
-                [console]::beep(1000,300); Start-Sleep -m 200;
-                [console]::beep(1000,300); Start-Sleep -m 200;
-                [console]::beep(1000,300); Start-Sleep -m 500;
-                [console]::beep(1000,800); Start-Sleep -m 200;
-                [console]::beep(1000,800); Start-Sleep -m 200;
-                [console]::beep(1000,800); Start-Sleep -m 500;
-                [console]::beep(1000,300); Start-Sleep -m 200;
-                [console]::beep(1000,300); Start-Sleep -m 200;
-                [console]::beep(1000,300);"
-            `);
-        } else if (this.isMac) {
-            await this.executeSound('say "S O S Critical Alert" --rate=150');
+            await this.executeSound(
+                `powershell.exe `
+                + `"1..3 | % { [console]::beep(1000, 300); Start-Sleep -Milliseconds 100 }; `
+                + `Start-Sleep -Milliseconds 300; `
+                + `1..3 | % { [console]::beep(1000, 700); Start-Sleep -Milliseconds 100 }; `
+                + `Start-Sleep -Milliseconds 500; `
+                + `1..3 | % { [console]::beep(1000, 300); }"`
+            );
         }
     }
 
     /**
      * Alarme de emergência com duração customizada
      */
-    async emergencyAlarm(duration = 3000) {
+       async emergencyAlarm(duration = 3000) {
         console.log(`🚨 Alarme de emergência (${duration}ms)`);
         
-        if (this.isLinux) {
-            const seconds = Math.ceil(duration / 1000);
-            await this.executeSound(`speaker-test -t sine -f 1200 -l ${seconds} -s 1 2>/dev/null || echo -e "\\a\\a\\a\\a\\a"`);
+        if (this.isLinux || this.isMac) {
+            // Beep contínuo
+            process.stdout.write('\x07');
+            // Comando alternativo
+            await this.executeSound(`(echo -e "\\a" || beep -l ${duration}) 2>/dev/null`);
         } else if (this.isWindows) {
-            await this.executeSound(`powershell -c "[console]::beep(1200,${duration})"`);
-        } else if (this.isMac) {
-            await this.executeSound('say "Emergency Alert" --rate=100');
+            await this.executeSound(
+                `powershell.exe "[console]::beep(1200, ${duration})"`
+            );
         }
     }
 
@@ -718,6 +710,8 @@ class AlarmSystem {
         return available;
     }
 }
+
+const alarm = new AlarmSystem(); 
 
 /**
  * Exporta as funções principais
