@@ -1,10 +1,11 @@
 {
   "name": "sistema-monitoramento",
-  "version": "1.0.0",
-  "description": "Sistema de monitoramento com Puppeteer e WhatsApp",
+  "version": "1.1.0",
+  "description": "Sistema de monitoramento com Puppeteer, WhatsApp e Telegram",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "whatsapp-telegram-api": "node whatsapp-telegram-api.js"
   },
   "dependencies": {
     "axios": "^1.9.0",
@@ -14,7 +15,7 @@
     "form-data": "^4.0.2",
     "formidable": "^3.5.4",
     "http": "^0.0.1-security",
-    "ngrok": "^5.0.0-beta.2",
+    "node-telegram-bot-api": "^0.63.0",
     "pm2": "^5.4.3",
     "puppeteer": "^24.4.0",
     "puppeteer-extra": "^3.3.6",
@@ -24,5 +25,17 @@
   },
   "engines": {
     "node": ">=18.0.0"
-  }
+  },
+  "keywords": [
+    "whatsapp",
+    "telegram",
+    "monitoring",
+    "automation",
+    "alerts",
+    "puppeteer",
+    "zabbix",
+    "aws"
+  ],
+  "author": "Equipe de Qualidade",
+  "license": "MIT"
 }

@@ -11,6 +11,16 @@ module.exports = {
             autostart: true
         },
         {
+            name: "telegram-api",
+            script: "telegram-api.cjs",
+            interpreter: "node",
+            autorestart: true,
+            watch: false,
+            log_date_format: "YYYY-MM-DD HH:mm:ss",
+            merge_logs: true,
+            autostart: true
+        },
+        {
             name: "alert_UP",
             script: "PM2/Checkpoint_UP_E_LIBBS/checkalert_UP.cjs",
             cron_restart: "1-59 * * * *",
@@ -32,17 +42,17 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true
         },
-        {
-            name: "alert_REAL",
-            script: "PM2/Checkpoint_REAL/checkalert_REAL.cjs",
-            cron_restart: "1-59 * * * *",
-            interpreter: "node",
-            autorestart: false,
-            autostart: true,
-            watch: false,
-            log_date_format: "YYYY-MM-DD HH:mm:ss",
-            merge_logs: true
-        },
+        // {
+        //     name: "alert_REAL",
+        //     script: "PM2/Checkpoint_REAL/checkalert_REAL.cjs",
+        //     cron_restart: "1-59 * * * *",
+        //     interpreter: "node",
+        //     autorestart: false,
+        //     autostart: true,
+        //     watch: false,
+        //     log_date_format: "YYYY-MM-DD HH:mm:ss",
+        //     merge_logs: true
+        // },
         {
             name: "checkpoint_UP",
             script: "PM2/Checkpoint_UP_E_LIBBS/checkpoint_UP.cjs",
@@ -54,28 +64,28 @@ module.exports = {
             log_date_format: "YYYY-MM-DD HH:mm:ss",
             merge_logs: true
         },
-        {
-            name: "checkpoint_REAL(7h30)",
-            script: "PM2/Checkpoint_REAL/checkpoint_REAL.cjs",
-            cron_restart: "30 7 * * 1",
-            interpreter: "node",
-            autorestart: false,
-            autostart: true,
-            watch: false,
-            log_date_format: "YYYY-MM-DD HH:mm:ss",
-            merge_logs: true
-        },
-        {
-            name: "checkpoint_REAL(8h e 16h)",
-            script: "PM2/Checkpoint_REAL/checkpoint_REAL.cjs",
-            cron_restart: "30 8,16 * * *",
-            interpreter: "node",
-            autorestart: false,
-            autostart: true,
-            watch: false,
-            log_date_format: "YYYY-MM-DD HH:mm:ss",
-            merge_logs: true
-        },
+        // {
+        //     name: "checkpoint_REAL(7h30)",
+        //     script: "PM2/Checkpoint_REAL/checkpoint_REAL.cjs",
+        //     cron_restart: "30 7 * * 1",
+        //     interpreter: "node",
+        //     autorestart: false,
+        //     autostart: true,
+        //     watch: false,
+        //     log_date_format: "YYYY-MM-DD HH:mm:ss",
+        //     merge_logs: true
+        // },
+        // {
+        //     name: "checkpoint_REAL(8h e 16h)",
+        //     script: "PM2/Checkpoint_REAL/checkpoint_REAL.cjs",
+        //     cron_restart: "30 8,16 * * *",
+        //     interpreter: "node",
+        //     autorestart: false,
+        //     autostart: true,
+        //     watch: false,
+        //     log_date_format: "YYYY-MM-DD HH:mm:ss",
+        //     merge_logs: true
+        // },
         {
             name: "checkpoint_Nippo",
             script: "PM2/Checkpoint_Nippokar/checkpoint_Nippokar.cjs",
