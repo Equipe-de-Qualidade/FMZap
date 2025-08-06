@@ -23,6 +23,8 @@ const USERNAME = process.env.ZABBIX_NIPPOKAR_USERNAME;
 const PASSWORD = process.env.ZABBIX_NIPPOKAR_PASSWORD;
 const Grupo_do_cliente = process.env.WHATSAPP_GRUPO_NIPPOKAR;
 const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
+const Grupo_do_cliente_telegram = process.env.TELEGRAM_GRUPO_NIPPOKAR;
+const INTERNAL_GRUPO_TELEGRAM = process.env.TELEGRAM_GRUPO_CONTROLE;
 
 /**
  * Inicialização do Browser
@@ -92,6 +94,57 @@ async function enviarParaApi(data) {
 }
 
 /**
+ * Função para enviar mensagem para a API Telegram
+ */
+async function enviarParaTelegramApi(data) {
+    return new Promise((resolve, reject) => {
+        const jsonData = JSON.stringify(data);
+
+        const apiToken = process.env.API_TOKEN;
+
+        const options = {
+            hostname: 'localhost',
+            port: process.env.API_PORT_TELEGRAM,
+            path: '/',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(jsonData),
+                'X-API-Token': apiToken
+            }
+        };
+
+        const req = http.request(options, (res) => {
+            let responseData = '';
+
+            res.on('data', (chunk) => {
+                responseData += chunk;
+            });
+
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(responseData);
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem Telegram'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+
+        req.on('error', (error) => {
+            reject(error);
+        });
+
+        req.write(jsonData);
+        req.end();
+    });
+}
+
+/**
  * Função para envio de mensagens de texto (retorna promise para await)
  */
 function enqueueMessage({ chatId, message }) {
@@ -105,9 +158,10 @@ function enqueueMessage({ chatId, message }) {
 }
 
 /**
- * Função para enviar mensagem com imagem ao WhatsApp
+ * Função para enviar mensagem com imagem ao WhatsApp e Telegram
  */
 async function enviarMensagem(screenshotPath, captionMessage, tentativas = 3) {
+    // Envio para WhatsApp
     for (let i = 0; i < tentativas; i++) {
         try {
             await enviarParaApi({
@@ -116,20 +170,39 @@ async function enviarMensagem(screenshotPath, captionMessage, tentativas = 3) {
                 imagePath: screenshotPath,
                 tipo: 1
             });
-            console.log(`✅ Mensagem enviada para o grupo ${Grupo_do_cliente} com a legenda: ${captionMessage}`);
-            return;
+            console.log(`✅ Mensagem enviada para o grupo WhatsApp ${Grupo_do_cliente} com a legenda: ${captionMessage}`);
+            break;
         } catch (error) {
-            console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
+            console.error(`⚠️ Tentativa ${i+1} WhatsApp falhou:`, error);
+            if (i === tentativas - 1) console.error("⚠️ Todas as tentativas de envio WhatsApp falharam.");
             await new Promise(resolve => setTimeout(resolve, 3000));
         }
     }
-    console.error("⚠️ Todas as tentativas de envio falharam.");
+
+    // Envio para Telegram
+    for (let i = 0; i < tentativas; i++) {
+        try {
+            await enviarParaTelegramApi({
+                groupId: Grupo_do_cliente_telegram,
+                message: captionMessage,
+                imagePath: screenshotPath,
+                tipo: 1
+            });
+            console.log(`✅ Mensagem enviada para o grupo Telegram ${Grupo_do_cliente_telegram} com a legenda: ${captionMessage}`);
+            break;
+        } catch (error) {
+            console.error(`⚠️ Tentativa ${i+1} Telegram falhou:`, error);
+            if (i === tentativas - 1) console.error("⚠️ Todas as tentativas de envio Telegram falharam.");
+            await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+    }
 }
 
 /**
- * Função para enviar mensagem de texto ao WhatsApp
+ * Função para enviar mensagem de texto ao WhatsApp e Telegram
  */
 async function enviarMensagemSemMedia(message, tentativas = 3) {
+    // Envio para WhatsApp
     for (let i = 0; i < tentativas; i++) {
         try {
             await enviarParaApi({
@@ -137,16 +210,41 @@ async function enviarMensagemSemMedia(message, tentativas = 3) {
                 message: message,
                 tipo: 2
             });
-            console.log(`✅ Mensagem enviada para o grupo ${Grupo_do_cliente}: ${message}`);
-            return;
+            console.log(`✅ Mensagem enviada para o grupo WhatsApp ${Grupo_do_cliente}: ${message}`);
+            break;
         } catch (error) {
-            console.error(`⚠️ Tentativa ${i+1} falhou:`, error);
-            const messageErro = "⚠️ Ocorreu um erro ao enviar a mensagem. Verifique o sistema.";
-            await enqueueMessage({ chatId: INTERNAL_GRUPO, message: messageErro });
+            console.error(`⚠️ Tentativa ${i+1} WhatsApp falhou:`, error);
+            if (i === tentativas - 1) {
+                const messageErro = "⚠️ Ocorreu um erro ao enviar a mensagem WhatsApp. Verifique o sistema.";
+                await enqueueMessage({ chatId: INTERNAL_GRUPO, message: messageErro });
+            }
             await new Promise(resolve => setTimeout(resolve, 3000));
         }
     }
-    console.error("⚠️ Todas as tentativas de envio falharam.");
+
+    // Envio para Telegram
+    for (let i = 0; i < tentativas; i++) {
+        try {
+            await enviarParaTelegramApi({
+                groupId: Grupo_do_cliente_telegram,
+                message: message,
+                tipo: 2
+            });
+            console.log(`✅ Mensagem enviada para o grupo Telegram ${Grupo_do_cliente_telegram}: ${message}`);
+            break;
+        } catch (error) {
+            console.error(`⚠️ Tentativa ${i+1} Telegram falhou:`, error);
+            if (i === tentativas - 1) {
+                const messageErro = "⚠️ Ocorreu um erro ao enviar a mensagem Telegram. Verifique o sistema.";
+                await enviarParaTelegramApi({
+                    groupId: INTERNAL_GRUPO_TELEGRAM,
+                    message: messageErro,
+                    tipo: 2
+                }).catch(err => console.error('Erro ao enviar mensagem de erro Telegram:', err));
+            }
+            await new Promise(resolve => setTimeout(resolve, 3000));
+        }
+    }
 }
 
 /**

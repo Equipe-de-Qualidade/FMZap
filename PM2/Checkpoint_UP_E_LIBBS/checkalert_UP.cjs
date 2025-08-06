@@ -50,6 +50,13 @@ const MIN_DURATION = 2; // minutos
 const MAX_DURATION = 7; // minutos
 
 /**
+ * Configurações do Telegram
+ */
+const telegramChatId = process.env.TELEGRAM_GRUPO_UP;
+const telegramControleNumber = process.env.TELEGRAM_GRUPO_CONTROLE;
+const telegramApiPort = process.env.API_PORT_TELEGRAM || 3242;
+
+/**
  * Função para carregar o cache de alertas já enviados
  */
 function loadCache() {
@@ -80,13 +87,11 @@ function saveCache(cache) {
 /**
  * Função para enviar mensagem para a API WhatsApp
  */
-async function enviarParaApi(data) {
+async function enviarParaApiWhatsApp(data) {
     return new Promise((resolve, reject) => {
         const jsonData = JSON.stringify(data);
-        
-        // Obtém o token da API do arquivo .env
         const apiToken = process.env.API_TOKEN;
-        
+
         const options = {
             hostname: 'localhost',
             port: 3241,
@@ -95,51 +100,111 @@ async function enviarParaApi(data) {
             headers: {
                 'Content-Type': 'application/json',
                 'Content-Length': Buffer.byteLength(jsonData),
-                'X-API-Token': apiToken // Adiciona o token no cabeçalho
+                'X-API-Token': apiToken
             }
         };
-        
+
         const req = http.request(options, (res) => {
             let responseData = '';
-            
+
             res.on('data', (chunk) => {
                 responseData += chunk;
             });
-            
+
             res.on('end', () => {
                 try {
                     const response = JSON.parse(responseData);
                     if (response.success) {
                         resolve(response);
                     } else {
-                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                        reject(new Error(response.error || 'Erro ao enviar mensagem WhatsApp'));
                     }
                 } catch (error) {
                     reject(error);
                 }
             });
         });
-        
+
         req.on('error', (error) => {
             reject(error);
         });
-        
+
         req.write(jsonData);
         req.end();
     });
 }
 
 /**
- * Função para envio de mensagens
+ * Função para enviar mensagem para a API Telegram
+ */
+async function enviarParaApiTelegram(data) {
+    return new Promise((resolve, reject) => {
+        const jsonData = JSON.stringify(data);
+        const apiToken = process.env.API_TOKEN;
+
+        const options = {
+            hostname: 'localhost',
+            port: telegramApiPort,
+            path: '/',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(jsonData),
+                'X-API-Token': apiToken
+            }
+        };
+
+        const req = http.request(options, (res) => {
+            let responseData = '';
+
+            res.on('data', (chunk) => {
+                responseData += chunk;
+            });
+
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(responseData);
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem Telegram'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+
+        req.on('error', (error) => {
+            reject(error);
+        });
+
+        req.write(jsonData);
+        req.end();
+    });
+}
+
+/**
+ * Função para envio de mensagens (WhatsApp + Telegram)
  */
 function enqueueMessage({ chatId, message }) {
-    enviarParaApi({
+    // Enviar para WhatsApp
+    enviarParaApiWhatsApp({
         groupId: chatId,
         message: message,
         tipo: 2
     })
-    .then(() => console.log(`Mensagem enviada para ${chatId}`))
-    .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+        .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem WhatsApp para ${chatId}:`, err));
+
+    // Enviar para Telegram
+    enviarParaApiTelegram({
+        groupId: telegramChatId,
+        message: message,
+        tipo: 2
+    })
+        .then(() => console.log(`Mensagem Telegram enviada para ${telegramChatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramChatId}:`, err));
 }
 
 /**
@@ -316,7 +381,19 @@ async function sendAlertMessage(chatId, alert) {
 async function sendMassiveMessage(controleNumber, count) {
     const message = `⚠️ Foram detectados ${count} alertas novos de uma só vez. Envio individual cancelado. Verifique imediatamente! ⚠️\n\nEquipe BOC`;
     console.log('🟡 Preparando para enviar mensagem massiva:', message);
+
+    // Enviar para WhatsApp
     enqueueMessage({ chatId: controleNumber, message });
+
+    // Enviar para Telegram (grupo controle)
+    enviarParaApiTelegram({
+        groupId: telegramControleNumber,
+        message: message,
+        tipo: 2
+    })
+        .then(() => console.log(`Mensagem massiva Telegram enviada`))
+        .catch(err => console.error(`Erro ao enviar mensagem massiva Telegram:`, err));
+
     await alarm.fullAlarm('emergency', `${count} ALERTAS DETECTADOS!`);
 }
 

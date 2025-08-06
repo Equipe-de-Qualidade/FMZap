@@ -29,6 +29,13 @@ const chatId = process.env.WHATSAPP_GRUPO_NIPPOKAR; // Grupo do cliente para env
 const controleNumber = process.env.WHATSAPP_GRUPO_CONTROLE; // Grupo interno para aviso em caso de massiva
 
 /**
+ * Configurações do Telegram
+ */
+const telegramChatId = process.env.TELEGRAM_GRUPO_NIPPOKAR;
+const telegramControleNumber = process.env.TELEGRAM_GRUPO_CONTROLE;
+const telegramApiPort = process.env.API_PORT_TELEGRAM || 3242;
+
+/**
  * Variáveis globais e cache
  */
 let cacheFile = path.join(__dirname, 'cache_NIPPOKAR.json'); // Nome específico do cache
@@ -88,6 +95,56 @@ async function enviarParaApi(data) {
 }
 
 /**
+ * Função para enviar mensagem para a API Telegram
+ */
+async function enviarParaApiTelegram(data) {
+    return new Promise((resolve, reject) => {
+        const jsonData = JSON.stringify(data);
+        const apiToken = process.env.API_TOKEN;
+
+        const options = {
+            hostname: 'localhost',
+            port: telegramApiPort,
+            path: '/',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(jsonData),
+                'X-API-Token': apiToken
+            }
+        };
+
+        const req = http.request(options, (res) => {
+            let responseData = '';
+
+            res.on('data', (chunk) => {
+                responseData += chunk;
+            });
+
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(responseData);
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem Telegram'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+
+        req.on('error', (error) => {
+            reject(error);
+        });
+
+        req.write(jsonData);
+        req.end();
+    });
+}
+
+/**
  * Função para carregar o cache de alertas já enviados
  */
 function loadCache() {
@@ -119,13 +176,23 @@ function saveCache(cache) {
  * Função para envio de mensagens
  */
 function enqueueMessage({ chatId, message }) {
+    // Enviar para WhatsApp
     enviarParaApi({
         groupId: chatId,
         message: message,
         tipo: 2
     })
-        .then(() => console.log(`Mensagem enviada para ${chatId}`))
-        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+        .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem WhatsApp para ${chatId}:`, err));
+
+    // Enviar para Telegram
+    enviarParaApiTelegram({
+        groupId: telegramControleNumber,
+        message: message,
+        tipo: 2
+    })
+        .then(() => console.log(`Mensagem Telegram enviada para ${telegramControleNumber}`))
+        .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramControleNumber}:`, err));
 }
 
 /**
@@ -283,8 +350,20 @@ async function viewAlerts(page) {
  */
 async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento:\n\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
-    console.log('🟡 Enviando alerta individual para o WhatsApp.');
+    console.log('🟡 Enviando alerta individual para o WhatsApp e Telegram.');
+
+    // Enviar para WhatsApp
     enqueueMessage({ chatId, message });
+
+    // Enviar para Telegram
+    enviarParaApiTelegram({
+        groupId: telegramChatId,
+        message: message,
+        tipo: 2
+    })
+        .then(() => console.log(`Alerta individual Telegram enviado para ${telegramChatId}`))
+        .catch(err => console.error(`Erro ao enviar alerta individual Telegram:`, err));
+
     process.stdout.write('\x07');
 }
 
@@ -294,7 +373,19 @@ async function sendAlertMessage(chatId, alert) {
 async function sendMassiveMessage(controleNumber, count) {
     const message = `⚠️ Foram detectados ${count} alertas novos de uma só vez. Envio individual cancelado. Verifique imediatamente! ⚠️\n\nEquipe BOC`;
     console.log('🟡 Preparando para enviar mensagem massiva:', message);
+
+    // Enviar para WhatsApp
     enqueueMessage({ chatId: controleNumber, message });
+
+    // Enviar para Telegram
+    enviarParaApiTelegram({
+        groupId: telegramControleNumber,
+        message: message,
+        tipo: 2
+    })
+        .then(() => console.log(`Mensagem massiva Telegram enviada`))
+        .catch(err => console.error(`Erro ao enviar mensagem massiva Telegram:`, err));
+
     process.stdout.write('\x07');
 }
 
