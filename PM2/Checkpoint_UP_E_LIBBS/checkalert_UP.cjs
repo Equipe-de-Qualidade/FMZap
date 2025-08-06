@@ -9,6 +9,11 @@ const path = require('path');
 const http = require('http');
 const dotenv = require('dotenv');
 const { exec } = require('child_process');
+const XLSX = require('xlsx');
+const filePath = path.resolve(__dirname, '../../Plantonistas.xlsx');
+const workbook = XLSX.readFile(filePath);
+const sheetName = workbook.SheetNames[0];
+const sheet = workbook.Sheets[sheetName];
 
 
 // Carrega as variáveis de ambiente ANTES de usar
@@ -787,7 +792,36 @@ class AlarmSystem {
         return available;
     }
 }
+/**
+ * Retorna os plantonistas ativos no momento atual
+ */
+function getPlantonistasAtivos(sheet) {
+    const data = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    const agora = new Date();
+    console.log('Exemplo de linha da planilha:', data[0]);
 
+    // Tente detectar os nomes das colunas automaticamente
+    return data.filter(row => {
+        try {
+            const nomePlantonista = row.Plantonista || row['Plantonista'] || row['Nome'] || row['Colaborador'];
+            const inicioData = row.Inicio || row['Início'] || row['Data Início'];
+            const inicioHora = row['Start-time'] || row['Hora Início'] || row['Início-hora'];
+            const fimData = row.Fim || row['Fim'] || row['Data Fim'];
+            const fimHora = row['End-time'] || row['Hora Fim'] || row['Fim-hora'];
+
+            const inicio = parseDateTime(inicioData, inicioHora);
+            const fim = parseDateTime(fimData, fimHora);
+
+            if (!inicio || !fim) return false;
+            console.log(`Plantonista: ${nomePlantonista}, Início: ${inicio}, Fim: ${fim}, Agora: ${agora}`);
+            return agora >= inicio && agora <= fim;
+        } catch (e) {
+            return false;
+        }
+    });
+}
+
+// Instancia o sistema de alarmes
 const alarm = new AlarmSystem(); 
 
 /**
@@ -806,6 +840,8 @@ module.exports = {
 
 // Iniciar o processamento dos alertas apenas se for executado diretamente
 if (require.main === module) {
+    const ativos = getPlantonistasAtivos(sheet);
+    console.log('Plantonistas de plantão agora:', ativos.map(p => p.Plantonista));
     console.log('⭐ Iniciando verificação de alertas...');
     processAlerts()
         .then(() => {

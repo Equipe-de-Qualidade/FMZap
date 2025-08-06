@@ -18,7 +18,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
  */
 const ZABBIX_LOGIN_URL = process.env.ZABBIX_MLGOMES_URL;
 const URL_BASE = ZABBIX_LOGIN_URL.replace('/index.php', '');
-const URL_DASHBOARD = `${URL_BASE}/zabbix.php?show=3&name=&severities%5B4%5D=4&severities%5B5%5D=5&inventory%5B0%5D%5Bfield%5D=type&inventory%5B0%5D%5Bvalue%5D=&evaltype=0&tags%5B0%5D%5Btag%5D=&tags%5B0%5D%5Boperator%5D=0&tags%5B0%5D%5Bvalue%5D=&show_tags=3&tag_name_format=0&tag_priority=&show_opdata=0&show_suppressed=1&unacknowledged=1&filter_name=&filter_show_counter=0&filter_custom_time=0&sort=clock&sortorder=DESC&age_state=0&compact_view=0&show_timeline=0&details=0&highlight_row=0&action=problem.view&groupids%5B%5D=174&groupids%5B%5D=177&groupids%5B%5D=178`;
+const URL_DASHBOARD = `${URL_BASE}/zabbix.php?show=3&name=&severities%5B2%5D=2&severities%5B3%5D=3&severities%5B4%5D=4&severities%5B5%5D=5&acknowledgement_status=0&inventory%5B0%5D%5Bfield%5D=type&inventory%5B0%5D%5Bvalue%5D=&evaltype=0&tags%5B0%5D%5Btag%5D=&tags%5B0%5D%5Boperator%5D=0&tags%5B0%5D%5Bvalue%5D=&show_tags=3&tag_name_format=0&tag_priority=&show_opdata=0&show_timeline=1&filter_name=&filter_show_counter=0&filter_custom_time=0&sort=clock&sortorder=DESC&age_state=0&show_symptoms=0&show_suppressed=0&acknowledged_by_me=0&compact_view=0&details=0&highlight_row=0&action=problem.view`;
 const USERNAME = process.env.ZABBIX_MLGOMES_USERNAME;
 const PASSWORD = process.env.ZABBIX_MLGOMES_PASSWORD;
 
@@ -288,10 +288,10 @@ async function extractAlerts(page) {
             }
 
             // Extrai outros campos
-            startTime = cells[0].innerText.trim();
-            severity = cells[2].innerText.trim();
-            host = cells[4].innerText.trim();
-            problem = cells[5].innerText.trim();
+            startTime = cells[2].innerText.trim();
+            severity = cells[4].innerText.trim();
+            host = cells[6].innerText.trim();
+            problem = cells[7].innerText.trim();
 
             alertData.push({ host, problem, severity, startTime, durationStr });
         });
