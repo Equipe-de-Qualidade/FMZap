@@ -76,10 +76,10 @@ async function startBrowser() {
 async function enviarParaApi(data) {
     return new Promise((resolve, reject) => {
         const jsonData = JSON.stringify(data);
-        
+
         // Obtém o token da API do arquivo .env
         const apiToken = process.env.API_TOKEN;
-        
+
         const options = {
             hostname: 'localhost',
             port: 3241,
@@ -91,21 +91,21 @@ async function enviarParaApi(data) {
                 'X-API-Token': apiToken // Adiciona o token no cabeçalho
             }
         };
-        
+
         const req = http.request(options, (res) => {
             let responseData = '';
-            
+
             res.on('data', chunk => {
                 responseData += chunk;
             });
-            
+
             res.on('end', () => {
                 try {
                     if (!responseData) {
                         reject(new Error('Resposta vazia do servidor'));
                         return;
                     }
-                    
+
                     const response = JSON.parse(responseData);
                     if (response.success) {
                         resolve(response);
@@ -118,12 +118,12 @@ async function enviarParaApi(data) {
                 }
             });
         });
-        
+
         req.on('error', error => {
             console.error('Erro na requisição HTTP:', error);
             reject(error);
         });
-        
+
         req.write(jsonData);
         req.end();
     });
@@ -187,7 +187,7 @@ async function enviarParaApiTelegram(data) {
 }
 
 /**
- * Função para envio de mensagens de texto (retorna Promise para await)
+ * Função para envio de mensagens de texto (retorna Promise para await) - CORRIGIDA
  */
 function enqueueMessage({ chatId, message }) {
     // Enviar para WhatsApp
@@ -199,14 +199,30 @@ function enqueueMessage({ chatId, message }) {
         .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem WhatsApp para ${chatId}:`, err));
 
-    // Enviar para Telegram
-    const telegramPromise = enviarParaApiTelegram({
-        groupId: telegramInternalGrupo,
-        message: message,
-        tipo: 2
-    })
-        .then(() => console.log(`Mensagem Telegram enviada para ${telegramInternalGrupo}`))
-        .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramInternalGrupo}:`, err));
+    // Determinar o grupo Telegram correto baseado no chatId do WhatsApp
+    let telegramChatId;
+    if (chatId === Grupo_UP) {
+        telegramChatId = telegramGrupoUP;
+    } else if (chatId === INTERNAL_GRUPO) {
+        telegramChatId = telegramInternalGrupo;
+    } else {
+        // Fallback para grupo de controle
+        telegramChatId = telegramInternalGrupo;
+    }
+
+    // Enviar para Telegram apenas se o chatId estiver definido
+    let telegramPromise = Promise.resolve();
+    if (telegramChatId) {
+        telegramPromise = enviarParaApiTelegram({
+            groupId: telegramChatId,
+            message: message,
+            tipo: 2
+        })
+            .then(() => console.log(`Mensagem Telegram enviada para ${telegramChatId}`))
+            .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramChatId}:`, err));
+    } else {
+        console.error('Chat ID Telegram não definido - pulando envio Telegram');
+    }
 
     return Promise.all([whatsappPromise, telegramPromise]);
 }

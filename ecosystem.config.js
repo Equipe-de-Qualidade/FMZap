@@ -32,6 +32,17 @@ module.exports = {
             merge_logs: true
         },
         {
+            name: "alert_MLGomes",
+            script: "PM2/Checkpoint_MLGomes/checkalert_MLGomes.cjs",
+            cron_restart: "1-59 * * * *",
+            interpreter: "node",
+            autorestart: false,
+            autostart: true,
+            watch: false,
+            log_date_format: "YYYY-MM-DD HH:mm:ss",
+            merge_logs: true
+        },
+        {
             name: "alert_Nippo",
             script: "PM2/Checkpoint_Nippokar/checkalert_Nippokar.cjs",
             cron_restart: "1-59 * * * *",
@@ -90,6 +101,17 @@ module.exports = {
             name: "checkpoint_Nippo",
             script: "PM2/Checkpoint_Nippokar/checkpoint_Nippokar.cjs",
             cron_restart: "0 2,6,10,14,18,22 * * *",
+            interpreter: "node",
+            autorestart: false,
+            autostart: true,
+            watch: false,
+            log_date_format: "YYYY-MM-DD HH:mm:ss",
+            merge_logs: true
+        },
+        {
+            name: "checkpoint_MLGomes",
+            script: "PM2/Checkpoint_MLGomes/checkpoint_MLGomes.cjs",
+            cron_restart: "0 8,16 * * *",
             interpreter: "node",
             autorestart: false,
             autostart: true,

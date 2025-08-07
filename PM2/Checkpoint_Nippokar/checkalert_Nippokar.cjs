@@ -173,7 +173,7 @@ function saveCache(cache) {
 }
 
 /**
- * Função para envio de mensagens
+ * Função para envio de mensagens - CORRIGIDA
  */
 function enqueueMessage({ chatId, message }) {
     // Enviar para WhatsApp
@@ -185,14 +185,29 @@ function enqueueMessage({ chatId, message }) {
         .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem WhatsApp para ${chatId}:`, err));
 
-    // Enviar para Telegram
-    enviarParaApiTelegram({
-        groupId: telegramControleNumber,
-        message: message,
-        tipo: 2
-    })
-        .then(() => console.log(`Mensagem Telegram enviada para ${telegramControleNumber}`))
-        .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramControleNumber}:`, err));
+    // Determinar o grupo Telegram correto baseado no chatId do WhatsApp
+    let telegramGroupId;
+    if (chatId === chatId) { // Para alertas do cliente
+        telegramGroupId = telegramChatId;
+    } else if (chatId === controleNumber) { // Para mensagens de controle
+        telegramGroupId = telegramControleNumber;
+    } else {
+        // Fallback para grupo de controle
+        telegramGroupId = telegramControleNumber;
+    }
+
+    // Enviar para Telegram apenas se o groupId estiver definido
+    if (telegramGroupId) {
+        enviarParaApiTelegram({
+            groupId: telegramGroupId,
+            message: message,
+            tipo: 2
+        })
+            .then(() => console.log(`Mensagem Telegram enviada para ${telegramGroupId}`))
+            .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramGroupId}:`, err));
+    } else {
+        console.error('Telegram Group ID não definido - pulando envio Telegram');
+    }
 }
 
 /**
@@ -346,23 +361,14 @@ async function viewAlerts(page) {
 }
 
 /**
- * Função para enviar alerta individual
+ * Função para enviar alerta individual - CORRIGIDA
  */
 async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento:\n\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
     console.log('🟡 Enviando alerta individual para o WhatsApp e Telegram.');
 
-    // Enviar para WhatsApp
+    // Usar apenas enqueueMessage para evitar duplicação
     enqueueMessage({ chatId, message });
-
-    // Enviar para Telegram
-    enviarParaApiTelegram({
-        groupId: telegramChatId,
-        message: message,
-        tipo: 2
-    })
-        .then(() => console.log(`Alerta individual Telegram enviado para ${telegramChatId}`))
-        .catch(err => console.error(`Erro ao enviar alerta individual Telegram:`, err));
 
     process.stdout.write('\x07');
 }

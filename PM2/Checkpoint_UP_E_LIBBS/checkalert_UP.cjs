@@ -9,11 +9,6 @@ const path = require('path');
 const http = require('http');
 const dotenv = require('dotenv');
 const { exec } = require('child_process');
-const XLSX = require('xlsx');
-const filePath = path.resolve(__dirname, '../../Plantonistas.xlsx');
-const workbook = XLSX.readFile(filePath);
-const sheetName = workbook.SheetNames[0];
-const sheet = workbook.Sheets[sheetName];
 
 
 // Carrega as variáveis de ambiente ANTES de usar
@@ -190,7 +185,7 @@ async function enviarParaApiTelegram(data) {
 }
 
 /**
- * Função para envio de mensagens (WhatsApp + Telegram)
+ * Função para envio de mensagens (WhatsApp + Telegram) - CORRIGIDA
  */
 function enqueueMessage({ chatId, message }) {
     // Enviar para WhatsApp
@@ -202,14 +197,19 @@ function enqueueMessage({ chatId, message }) {
         .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem WhatsApp para ${chatId}:`, err));
 
-    // Enviar para Telegram
-    enviarParaApiTelegram({
-        groupId: telegramChatId,
-        message: message,
-        tipo: 2
-    })
-        .then(() => console.log(`Mensagem Telegram enviada para ${telegramChatId}`))
-        .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramChatId}:`, err));
+    // Verificar se telegramChatId existe antes de enviar
+    if (telegramChatId) {
+        // Enviar para Telegram
+        enviarParaApiTelegram({
+            groupId: telegramChatId,
+            message: message,
+            tipo: 2
+        })
+            .then(() => console.log(`Mensagem Telegram enviada para ${telegramChatId}`))
+            .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramChatId}:`, err));
+    } else {
+        console.error('TELEGRAM_GRUPO_UP não definido - pulando envio Telegram');
+    }
 }
 
 /**
@@ -313,7 +313,7 @@ async function viewAlertsFirewall(page) {
 
 /**
  * Sistema sonoros de alertas
- * 1 - Para severidade 
+ * 1 - Para severidade
  */
 async function alertBySeverity(severity, host, problem) {
     switch(severity.toLowerCase()) {
@@ -515,13 +515,13 @@ async function processAlerts() {
  */
 async function testAlarms() {
     console.log('🧪 Testando sistema de alarmes...');
-    
+
     const testAlert = {
         host: 'srv-prod-01',
         problem: 'High CPU utilization',
         severity: 'High'
     };
-    
+
     await alertBySeverity(testAlert.severity, testAlert.host, testAlert.problem);
 }
 
@@ -553,7 +553,7 @@ class AlarmSystem {
         this.isLinux = this.platform === 'linux';
         this.isWindows = this.platform === 'win32';
         this.isMac = this.platform === 'darwin';
-        
+
         console.log(`🔊 Sistema de alarmes inicializado para ${this.platform}`);
     }
 
@@ -577,7 +577,7 @@ class AlarmSystem {
      */
     async systemBeep() {
         console.log('🔔 Beep do sistema');
-        
+
         if (this.isLinux || this.isMac) {
             // Caractere BEL para beep nativo do terminal
             process.stdout.write('\x07');
@@ -595,7 +595,7 @@ class AlarmSystem {
      */
     async zabbixAlarm() {
         console.log('📊 Alarme Zabbix ativado');
-        
+
         if (this.isLinux || this.isMac) {
             // Série de beeps do terminal
             process.stdout.write('\x07\x07\x07');
@@ -613,7 +613,7 @@ class AlarmSystem {
      */
        async criticalAlarm() {
         console.log('🚨 ALARME CRÍTICO - SOS');
-        
+
         if (this.isLinux || this.isMac) {
             // Padrão SOS: ... --- ...
             process.stdout.write('\x07\x07\x07'); // 3 curtos
@@ -621,7 +621,7 @@ class AlarmSystem {
             process.stdout.write('\x07\x07\x07'); // 3 longos
             await new Promise(resolve => setTimeout(resolve, 500));
             process.stdout.write('\x07\x07\x07'); // 3 curtos
-            
+
             // Comando alternativo
             await this.executeSound('(echo -e "\\a\\a\\a" && sleep 0.3 && echo -e "\\a\\a\\a" && sleep 0.5 && echo -e "\\a\\a\\a")');
         } else if (this.isWindows) {
@@ -641,7 +641,7 @@ class AlarmSystem {
      */
        async emergencyAlarm(duration = 3000) {
         console.log(`🚨 Alarme de emergência (${duration}ms)`);
-        
+
         if (this.isLinux || this.isMac) {
             // Beep contínuo
             process.stdout.write('\x07');
@@ -659,7 +659,7 @@ class AlarmSystem {
      */
     async fullAlarm(type = 'alert', message = 'System Alert') {
         console.log(`🔥 Alarme completo: ${type} - ${message}`);
-        
+
         switch (type.toLowerCase()) {
             case 'critical':
                 await this.criticalAlarm();
@@ -688,9 +688,9 @@ class AlarmSystem {
      */
     async severityAlarm(severity, host = '', problem = '') {
         const severityLower = severity.toLowerCase();
-        
+
         console.log(`🎯 Alarme por severidade: ${severity} - ${host}`);
-        
+
         switch (severityLower) {
             case 'disaster':
                 await this.fullAlarm('critical', `Disaster on ${host}`);
@@ -727,7 +727,7 @@ class AlarmSystem {
      */
     async systemSoundAlarm() {
         console.log('🔊 Som do sistema genérico');
-        
+
         if (this.isLinux) {
             await this.executeSound('speaker-test -t sine -f 600 -l 2 -s 1 2>/dev/null || echo -e "\\a\\a"');
         } else if (this.isWindows) {
@@ -742,23 +742,23 @@ class AlarmSystem {
      */
     async testAllAlarms() {
         console.log('🧪 Testando todos os alarmes...');
-        
+
         console.log('1. Beep simples...');
         await this.systemBeep();
         await this.sleep(1000);
-        
+
         console.log('2. Alarme Zabbix...');
         await this.zabbixAlarm();
         await this.sleep(1000);
-        
+
         console.log('3. Alarme de emergência...');
         await this.emergencyAlarm(1500);
         await this.sleep(1000);
-        
+
         console.log('4. Alarme crítico (SOS)...');
         await this.criticalAlarm();
         await this.sleep(2000);
-        
+
         console.log('✅ Teste de alarmes concluído!');
     }
 
@@ -774,9 +774,9 @@ class AlarmSystem {
      */
     async checkSoundSystem() {
         console.log('🔍 Verificando sistema de som...');
-        
+
         let available = false;
-        
+
         if (this.isLinux) {
             available = await this.executeSound('which speaker-test > /dev/null 2>&1');
             if (!available) {
@@ -787,42 +787,13 @@ class AlarmSystem {
         } else if (this.isMac) {
             available = await this.executeSound('which say > /dev/null 2>&1');
         }
-        
+
         console.log(`🔊 Sistema de som ${available ? 'disponível' : 'limitado'}`);
         return available;
     }
 }
-/**
- * Retorna os plantonistas ativos no momento atual
- */
-function getPlantonistasAtivos(sheet) {
-    const data = XLSX.utils.sheet_to_json(sheet, { defval: "" });
-    const agora = new Date();
-    console.log('Exemplo de linha da planilha:', data[0]);
 
-    // Tente detectar os nomes das colunas automaticamente
-    return data.filter(row => {
-        try {
-            const nomePlantonista = row.Plantonista || row['Plantonista'] || row['Nome'] || row['Colaborador'];
-            const inicioData = row.Inicio || row['Início'] || row['Data Início'];
-            const inicioHora = row['Start-time'] || row['Hora Início'] || row['Início-hora'];
-            const fimData = row.Fim || row['Fim'] || row['Data Fim'];
-            const fimHora = row['End-time'] || row['Hora Fim'] || row['Fim-hora'];
-
-            const inicio = parseDateTime(inicioData, inicioHora);
-            const fim = parseDateTime(fimData, fimHora);
-
-            if (!inicio || !fim) return false;
-            console.log(`Plantonista: ${nomePlantonista}, Início: ${inicio}, Fim: ${fim}, Agora: ${agora}`);
-            return agora >= inicio && agora <= fim;
-        } catch (e) {
-            return false;
-        }
-    });
-}
-
-// Instancia o sistema de alarmes
-const alarm = new AlarmSystem(); 
+const alarm = new AlarmSystem();
 
 /**
  * Exporta as funções principais
@@ -840,8 +811,6 @@ module.exports = {
 
 // Iniciar o processamento dos alertas apenas se for executado diretamente
 if (require.main === module) {
-    const ativos = getPlantonistasAtivos(sheet);
-    console.log('Plantonistas de plantão agora:', ativos.map(p => p.Plantonista));
     console.log('⭐ Iniciando verificação de alertas...');
     processAlerts()
         .then(() => {

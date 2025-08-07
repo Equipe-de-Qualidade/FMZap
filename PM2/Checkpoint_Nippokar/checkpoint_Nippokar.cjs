@@ -145,16 +145,44 @@ async function enviarParaTelegramApi(data) {
 }
 
 /**
- * Função para envio de mensagens de texto (retorna promise para await)
+ * Função para envio de mensagens de texto (retorna promise para await) - CORRIGIDA
  */
 function enqueueMessage({ chatId, message }) {
-    return enviarParaApi({
+    // Enviar para WhatsApp
+    const whatsappPromise = enviarParaApi({
         groupId: chatId,
         message: message,
         tipo: 2
     })
-        .then(() => console.log(`Mensagem enviada para ${chatId}`))
-        .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+        .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem WhatsApp para ${chatId}:`, err));
+
+    // Determinar o grupo Telegram correto baseado no chatId do WhatsApp
+    let telegramGroupId;
+    if (chatId === Grupo_do_cliente) {
+        telegramGroupId = Grupo_do_cliente_telegram;
+    } else if (chatId === INTERNAL_GRUPO) {
+        telegramGroupId = INTERNAL_GRUPO_TELEGRAM;
+    } else {
+        // Fallback para grupo de controle
+        telegramGroupId = INTERNAL_GRUPO_TELEGRAM;
+    }
+
+    // Enviar para Telegram apenas se o groupId estiver definido
+    let telegramPromise = Promise.resolve();
+    if (telegramGroupId) {
+        telegramPromise = enviarParaTelegramApi({
+            groupId: telegramGroupId,
+            message: message,
+            tipo: 2
+        })
+            .then(() => console.log(`Mensagem Telegram enviada para ${telegramGroupId}`))
+            .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramGroupId}:`, err));
+    } else {
+        console.error('Telegram Group ID não definido - pulando envio Telegram');
+    }
+
+    return Promise.all([whatsappPromise, telegramPromise]);
 }
 
 /**
