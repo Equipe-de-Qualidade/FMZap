@@ -240,7 +240,7 @@ function startServer() {
                         await client.sendMessage(data.groupId, media, { caption: data.message });
                         console.log(`? Checkpoint enviado para ${data.groupId}`);
                     } else { // Alertas (apenas texto)
-                        await client.sendMessage(groupId, message, { mentions });
+                        await client.sendMessage(data.groupId, data.message);
                         console.log(`? Alerta enviado para ${data.groupId}`);
                     }
 
