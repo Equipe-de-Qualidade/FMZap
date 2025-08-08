@@ -15,6 +15,138 @@ const { exec } = require('child_process');
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
+ * Função para converter data serial do Excel para objeto Date
+ */
+function excelSerialToDate(serial) {
+    const utcDays = Math.floor(serial - 25569);
+    const utcValue = utcDays * 86400;
+    const date = new Date(utcValue * 1000);
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/**
+ * Função para carregar os plantonistas do JSON
+ */
+function loadPlantonistas(jsonPath) {
+    const jsonData = fs.readFileSync(jsonPath, 'utf8');
+    const plantonistas = JSON.parse(jsonData);
+    
+    return plantonistas.map(p => {
+        // Converter datas seriais para objetos Date
+        const inicio = excelSerialToDate(p.Inicio);
+        const fim = excelSerialToDate(p.Fim);
+        
+        // Adicionar horas baseadas no campo Start-time/End-time
+        inicio.setHours(Math.floor(p['Start-time'] * 24));
+        inicio.setMinutes(Math.round((p['Start-time'] * 24 * 60) % 60));
+        
+        fim.setHours(Math.floor(p['End-time'] * 24));
+        fim.setMinutes(Math.round((p['End-time'] * 24 * 60) % 60));
+        
+        return {
+            Nome: p.Plantonista,
+            Inicio: inicio,
+            Fim: fim,
+            'Contato 1': p['Contato 1'],
+            'Contato 2': p['Contato 2']
+        };
+    });
+}
+
+// Alterar o caminho para o arquivo JSON
+const plantonistas = loadPlantonistas(path.resolve(__dirname, 'Plantonistas_UP.json'));
+
+/**
+ * Função para obter os plantonistas para um alerta específico
+ */
+function getPlantonistasForAlert(alertTime) {
+    const alertDate = new Date(alertTime);
+    return plantonistas.filter(row => {
+        const inicio = new Date(row.Inicio);
+        const fim = new Date(row.Fim);
+        
+        // Verificar se é o mesmo dia
+        const mesmoDia = 
+            alertDate.getDate() === inicio.getDate() &&
+            alertDate.getMonth() === inicio.getMonth() &&
+            alertDate.getFullYear() === inicio.getFullYear();
+        
+        // Verificar se está no horário
+        const horaAtual = alertDate.getHours();
+        const minutoAtual = alertDate.getMinutes();
+        const minutosAtuais = (horaAtual * 60) + minutoAtual;
+        
+        const horaInicio = inicio.getHours();
+        const minutoInicio = inicio.getMinutes();
+        const minutosInicio = (horaInicio * 60) + minutoInicio;
+        
+        const horaFim = fim.getHours();
+        const minutoFim = fim.getMinutes();
+        const minutosFim = (horaFim * 60) + minutoFim;
+        
+        const isPlantonista = mesmoDia && 
+                             minutosAtuais >= minutosInicio && 
+                             minutosAtuais <= minutosFim;
+
+        if (isPlantonista) {
+            let contatos = [];
+            if (row['Contato 1']) contatos.push(row['Contato 1']);
+            if (row['Contato 2']) contatos.push(row['Contato 2']);
+            console.log(`✅ Plantonista ativo: ${row.Nome} (${inicio.toLocaleTimeString()} - ${fim.toLocaleTimeString()}) | Contatos: ${contatos.join(' e ')}`);
+        } else {
+            console.log(`🔍 Plantonista fora do horário: ${row.Nome} (${inicio.toLocaleTimeString()} - ${fim.toLocaleTimeString()})`);
+        }
+        return isPlantonista;
+    });
+}
+
+/**
+ * Função para avisar os plantonistas ativos no grupo 
+ */
+function avisarPlantonistasAtivos(grupoId) {
+    const agora = new Date();
+    const ativos = plantonistas.filter(row => {
+        const inicio = new Date(row.Inicio);
+        const fim = new Date(row['Fim']);
+        return agora >= inicio && agora <= fim;
+    });
+
+    // Carregar cache
+    let cacheAviso = {};
+    const cacheAvisoFile = path.join(__dirname, 'cache_aviso_turno.json');
+    if (fs.existsSync(cacheAvisoFile)) {
+        cacheAviso = JSON.parse(fs.readFileSync(cacheAvisoFile, 'utf8'));
+    }
+
+    // Se não há plantonistas ativos, sai
+    if (ativos.length === 0) return;
+
+    // Identifica chave única do turno (nome + início)
+    const turnoKey = ativos.map(p => `${p.Nome}-${p.Inicio.toISOString()}`).join(',');
+
+    // Verifica se já foi avisado
+    if (cacheAviso.ultimaChave === turnoKey) {
+        console.log("⏩ Já avisei para este turno, pulando envio.");
+        return;
+    }
+
+    // Monta mensagem
+    const mensagem = 'Plantonistas ativos agora:\n' + ativos.map(p => {
+        let contatos = [];
+        if (p['Contato 1']) contatos.push(p['Contato 1']);
+        if (p['Contato 2']) contatos.push(p['Contato 2']);
+        return `• ${p['Nome']}: ${contatos.join(' e ')}`;
+    }).join('\n');
+
+    // Envia
+    enqueueMessage({ chatId: grupoId, message: mensagem });
+
+    // Salva no cache
+    fs.writeFileSync(cacheAvisoFile, JSON.stringify({ ultimaChave: turnoKey }));
+}
+
+
+/**
  * Configurações do Zabbix
  */
 // Verificar se as variáveis de ambiente foram carregadas
@@ -185,30 +317,30 @@ async function enviarParaApiTelegram(data) {
 }
 
 /**
- * Função para envio de mensagens (WhatsApp + Telegram) - CORRIGIDA
+ * Função para envio de mensagens (WhatsApp + Telegram) 
  */
-function enqueueMessage({ chatId, message }) {
-    // Enviar para WhatsApp
-    enviarParaApiWhatsApp({
+function enqueueMessage({ chatId, message, mentions }) {
+    const payload = {
         groupId: chatId,
         message: message,
         tipo: 2
-    })
-        .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
-        .catch(err => console.error(`Erro ao enviar mensagem WhatsApp para ${chatId}:`, err));
+    };
 
-    // Verificar se telegramChatId existe antes de enviar
+    if (mentions && mentions.length) {
+        payload.mentions = mentions; 
+    }
+
+    enviarParaApiWhatsApp(payload)
+      .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
+      .catch(err => console.error(`Erro ao enviar mensagem WhatsApp para ${chatId}:`, err));
+
+    // Telegram
     if (telegramChatId) {
-        // Enviar para Telegram
         enviarParaApiTelegram({
             groupId: telegramChatId,
             message: message,
             tipo: 2
-        })
-            .then(() => console.log(`Mensagem Telegram enviada para ${telegramChatId}`))
-            .catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramChatId}:`, err));
-    } else {
-        console.error('TELEGRAM_GRUPO_UP não definido - pulando envio Telegram');
+        }).catch(err => console.error(`Erro ao enviar mensagem Telegram para ${telegramChatId}:`, err));
     }
 }
 
@@ -371,15 +503,41 @@ async function customZabbixAlerts(alertType, alert) {
 }
 
 /**
- * Função para enviar alerta individual
+ * Função para converter número de telefone para JID (WhatsApp)
+ */
+function formatToWhatsappId(phone) {
+    if (!phone) return null;
+    const digits = phone.replace(/\D/g, ''); 
+    return `${digits}@c.us`; 
+}
+/**
+ * Função para enviar mensagem de alerta para os plantonistas
  */
 async function sendAlertMessage(chatId, alert) {
-    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
-    console.log('🟡 Enviando alerta individual para o WhatsApp.');
-    enqueueMessage({ chatId, message });
+    const plantas = getPlantonistasForAlert(alert.startTime);
+    console.log('Plantonistas encontrados:', plantas);
+
+    // Montar mensagem de plantonistas
+    let marcacoes = plantas.map(p => {
+        const contatos = [];
+        if (p['Contato 1']) contatos.push(p['Contato 1']);
+        if (p['Contato 2']) contatos.push(p['Contato 2']);
+        return `${p.Nome} (${contatos.join(' e ')})`;
+    }).join(', ');
+
+    // Gerar lista de menções
+    const mentions = plantas
+        .flatMap(p => [p['Contato 1'], p['Contato 2']])
+        .filter(Boolean)
+        .map(formatToWhatsappId);
+
+    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n*Plantonistas:* ${marcacoes}\n\nEquipe BOC`;
+
+    // Enviar mensagem para WhatsApp
+    enqueueMessage({ chatId, message, mentions });
+
     await alertBySeverity(alert.severity, alert.host, alert.problem);
 }
-
 /**
  * Função para enviar mensagem massiva em caso de mais de 10 alertas novos
  */
@@ -406,8 +564,9 @@ async function sendMassiveMessage(controleNumber, count) {
  * Função principal para processamento dos alertas
  */
 async function processAlerts() {
+    avisarPlantonistasAtivos(controleNumber);
     const browser = await puppeteer.launch({
-        headless: true,
+        headless: false,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
