@@ -155,17 +155,17 @@ function startServer() {
                     }
 
                     // Validação de chat ID
-                    if (!data.telegramChatId) {
+                    if (!data.groupId) {
                         throw new Error('Telegram: ID do chat não fornecido');
                     }
 
-                    // Processa o envio
+// Processa o envio
                     const imagePath = data.tipo === 1 ? data.imagePath : null;
                     if (data.tipo === 1 && !imagePath) {
                         throw new Error('Caminho da imagem não fornecido para tipo checkpoint');
                     }
 
-                    await sendTelegramMessage(data.telegramChatId, data.message, imagePath);
+                    await sendTelegramMessage(data.groupId, data.message, imagePath);
                     console.log(`✅ ${data.tipo === 1 ? 'Checkpoint' : 'Alerta'} enviado para Telegram: ${data.telegramChatId}`);
 
                     res.writeHead(200, { 'Content-Type': 'application/json' });
