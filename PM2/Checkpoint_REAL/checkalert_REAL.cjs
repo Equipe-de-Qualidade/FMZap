@@ -47,7 +47,7 @@ async function enviarParaApi(data) {
 
         const options = {
             hostname: 'localhost',
-            port: process.env.API_PORT,
+            port: process.env.API_PORT_WHATSAPP,
             path: '/',
             method: 'POST',
             headers: {
