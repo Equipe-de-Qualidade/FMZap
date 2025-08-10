@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 const fs = require('fs');
-const path = './cache_Nippokar.json'; // Substitua pelo caminho/nome do arquivo desejado
+const path = './cache_REAL.json'; // Substitua pelo caminho/nome do arquivo desejado
 
 fs.writeFile(path, '[]', 'utf8', (err) => {
     if (err) {

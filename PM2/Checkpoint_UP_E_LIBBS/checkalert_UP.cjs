@@ -522,7 +522,6 @@ async function sendAlertMessage(chatId, alert) {
         const contatos = [];
         if (p['Contato 1']) contatos.push(p['Contato 1']);
         if (p['Contato 2']) contatos.push(p['Contato 2']);
-        return `${p.Nome} (${contatos.join(' e ')})`;
     }).join(', ');
 
     // Gerar lista de menções
@@ -531,7 +530,7 @@ async function sendAlertMessage(chatId, alert) {
         .filter(Boolean)
         .map(formatToWhatsappId);
 
-    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n*Plantonistas:* ${marcacoes}\n\nEquipe BOC`;
+    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n${marcacoes}\n\nEquipe BOC`;
 
     // Enviar mensagem para WhatsApp
     enqueueMessage({ chatId, message, mentions });
