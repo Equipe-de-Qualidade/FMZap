@@ -24,6 +24,8 @@ const LIBBS_IMG_PATH = path.join(__dirname, 'img', 'LIBBS_Checkpoint.png');
 const LIBBS_CHAT_ID = process.env.WHATSAPP_GRUPO_LIBBS;
 const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
 
+
+
 /**
  * Iniciar o processamento imediatamente
  */
@@ -44,6 +46,12 @@ checkLIBBSCheckpointAndSend()
 function wait(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
+
+/**
+ * Configurações do Teams
+ */
+const TEAMS_API_PORT = process.env.API_PORT_TEAMS || 3250;
+const TEAMS_API_TOKEN = process.env.API_TOKEN_TEAMS;  
 
 /**
  * Configurações do Telegram

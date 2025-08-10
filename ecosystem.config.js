@@ -155,7 +155,7 @@ module.exports = {
         {
             name: "clear_Real",
             script: "PM2/Checkpoint_Real/LimpaCache_Real.cjs",
-            cron_restart: "0 9,21 * * 0",
+            cron_restart: "30/2 * * * * *",
             interpreter: "node",
             autorestart: false,
             autostart: true,

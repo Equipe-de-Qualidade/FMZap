@@ -530,7 +530,7 @@ async function sendAlertMessage(chatId, alert) {
         .filter(Boolean)
         .map(formatToWhatsappId);
 
-    const message = `Notificamos o seguinte evento:\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n${marcacoes}\n\nEquipe BOC`;
+    const message = `Notificamos o seguinte evento:\n\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\n${marcacoes}\n\nEquipe BOC`;
 
     // Enviar mensagem para WhatsApp
     enqueueMessage({ chatId, message, mentions });
@@ -565,7 +565,7 @@ async function sendMassiveMessage(controleNumber, count) {
 async function processAlerts() {
     avisarPlantonistasAtivos(controleNumber);
     const browser = await puppeteer.launch({
-        headless: false,
+        headless: true,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
