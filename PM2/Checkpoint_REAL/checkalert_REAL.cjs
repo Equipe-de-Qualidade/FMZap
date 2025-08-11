@@ -18,7 +18,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
  */
 const ZABBIX_LOGIN_URL = process.env.ZABBIX_REAL_URL;
 const URL_BASE = ZABBIX_LOGIN_URL.replace('/index.php', '');
-const URL_DASHBOARD = `${URL_BASE}/zabbix.php?show=1&name=&severities%5B3%5D=3&severities%5B4%5D=4&severities%5B5%5D=5&acknowledgement_status=0&inventory%5B0%5D%5Bfield%5D=type&inventory%5B0%5D%5Bvalue%5D=&evaltype=0&tags%5B0%5D%5Btag%5D=&tags%5B0%5D%5Boperator%5D=0&tags%5B0%5D%5Bvalue%5D=&show_tags=3&tag_name_format=0&tag_priority=&show_opdata=0&show_timeline=1&filter_name=&filter_show_counter=0&filter_custom_time=0&sort=clock&sortorder=DESC&age_state=0&show_symptoms=0&show_suppressed=0&acknowledged_by_me=0&compact_view=0&details=0&highlight_row=0&action=problem.view`;
+const URL_DASHBOARD = `${URL_BASE}/zabbix.php?show=3&name=&severities%5B3%5D=3&severities%5B4%5D=4&severities%5B5%5D=5&acknowledgement_status=0&inventory%5B0%5D%5Bfield%5D=type&inventory%5B0%5D%5Bvalue%5D=&evaltype=0&tags%5B0%5D%5Btag%5D=&tags%5B0%5D%5Boperator%5D=0&tags%5B0%5D%5Bvalue%5D=&show_tags=3&tag_name_format=0&tag_priority=&show_opdata=0&filter_name=&filter_show_counter=0&filter_custom_time=0&sort=clock&sortorder=DESC&age_state=0&show_symptoms=0&show_suppressed=0&acknowledged_by_me=0&compact_view=0&show_timeline=0&details=0&highlight_row=0&action=problem.view`;
 const USERNAME = process.env.ZABBIX_REAL_USERNAME;
 const PASSWORD = process.env.ZABBIX_REAL_PASSWORD;
 
@@ -33,7 +33,7 @@ const controleNumber = process.env.WHATSAPP_GRUPO_CONTROLE; // Grupo interno par
  */
 let cacheFile = path.join(__dirname, 'cache_REAL.json'); // Nome específico do cache
 const MIN_DURATION = 5; // minutos
-const MAX_DURATION = 7; // minutos
+const MAX_DURATION = 15; // minutos
 
 /**
  * Função para enviar mensagem para a API WhatsApp
@@ -94,7 +94,20 @@ function loadCache() {
     if (fs.existsSync(cacheFile)) {
         try {
             const data = fs.readFileSync(cacheFile, 'utf8');
-            return JSON.parse(data);
+            const cache = JSON.parse(data);
+            // Encontra o maior ID existente no cache para continuar a sequência
+            let maxId = 0;
+            cache.forEach(key => {
+                const match = key.match(/^ID(\d{7})/);
+                if (match) {
+                    const id = parseInt(match[1]);
+                    if (id > maxId) {
+                        maxId = id;
+                    }
+                }
+            });
+            nextAlertId = maxId + 1;
+            return cache;
         } catch (err) {
             console.error('Erro ao ler o cache:', err);
             return [];
@@ -244,68 +257,93 @@ function parseDurationToMinutes(durationStr) {
 }
 
 /**
- * Função para extrair alertas de uma página do Zabbix
+ * Função auxiliar para normalizar a string de tempo (adicionar data se ausente)
+ */
+function normalizeTime(timeStr) {
+    // Verifica se a string já contém a data (formato DD-MM-YYYY HH:MM:SS)
+    if (timeStr.match(/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}$/)) {
+        return timeStr;
+    } else if (timeStr.match(/^\d{2}:\d{2}:\d{2}$/)) {
+        // Se contém apenas HH:MM:SS, adiciona a data atual
+        const now = new Date();
+        const day = String(now.getDate()).padStart(2, '0');
+        const month = String(now.getMonth() + 1).padStart(2, '0'); // Mês é 0-indexed
+        const year = now.getFullYear();
+        return `${day}-${month}-${year} ${timeStr}`;
+    }
+    return timeStr; // Retorna a string original se não corresponder a nenhum formato esperado
+}
+
+let nextAlertId = 1; // Variável global para o próximo ID de alerta
+
+/**
+ * Função para carregar o cache de alertas já enviados
+ */
+function loadCache() {
+    if (fs.existsSync(cacheFile)) {
+        try {
+            const data = fs.readFileSync(cacheFile, 'utf8');
+            const cache = JSON.parse(data);
+            // Encontra o maior ID existente no cache para continuar a sequência
+            let maxId = 0;
+            cache.forEach(key => {
+                const match = key.match(/^ID(\d{7})/);
+                if (match) {
+                    const id = parseInt(match[1]);
+                    if (id > maxId) {
+                        maxId = id;
+                    }
+                }
+            });
+            nextAlertId = maxId + 1;
+            return cache;
+        } catch (err) {
+            console.error('Erro ao ler o cache:', err);
+            return [];
+        }
+    } else {
+        return [];
+    }
+}
+
+/**
+ * Função para extrair alertas do dashboard usando a página autenticada
  */
 async function extractAlerts(page) {
-    await page.waitForSelector('.list-table', { timeout: 10000 });
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    const alerts = await page.evaluate(() => {
-        const rows = Array.from(document.querySelectorAll('.list-table tbody tr'));
-        const alertData = [];
-        rows.forEach((row, index) => {
+    console.log('🟡 Extraindo alertas da página...');
+
+    const alertData = await page.evaluate(() => {
+        const rows = document.querySelectorAll('table.list-table tbody tr');
+        const alerts = [];
+
+        rows.forEach(row => {
             const cells = row.querySelectorAll('td');
-            console.log(`Row ${index}: ${cells.length} cells found`);
+            if (cells.length >= 5) {
+                const host = cells[2]?.textContent?.trim() || '';
+                const problem = cells[3]?.textContent?.trim() || '';
+                const severity = cells[1]?.textContent?.trim() || '';
+                const startTime = cells[4]?.textContent?.trim() || '';
+                const durationStr = cells[5]?.textContent?.trim() || '';
 
-            // Debug: log all cell contents
-            for (let i = 0; i < cells.length; i++) {
-                console.log(`  Cell ${i}: "${cells[i].innerText.trim()}"`);
-            }
-
-            if (cells.length < 7) return;
-
-            // Tenta diferentes posições para encontrar a duração correta
-            let durationStr = '';
-            let startTime = '';
-            let severity = '';
-            let host = '';
-            let problem = '';
-
-            // Procura pela duração no formato correto (Xm Ys ou Xh Ym Zs)
-            for (let i = 0; i < cells.length; i++) {
-                const cellText = cells[i].innerText.trim();
-                // Verifica se contém padrão de duração válido
-                if (cellText.match(/^\d+[hms](\s+\d+[ms])*$/) || cellText.match(/^\d+[hms]$/)) {
-                    durationStr = cellText;
-                    console.log(`Duration found in cell ${i}: "${durationStr}"`);
-                    break;
+                if (host && problem && severity && startTime && durationStr) {
+                    alerts.push({ host, problem, severity, startTime: normalizeTime(startTime), durationStr });
                 }
             }
-
-            // Se não encontrou duração, tenta o padrão original
-            if (!durationStr) {
-                durationStr = cells[10].innerText.trim();
-                console.log(`Using default duration from cell 6: "${durationStr}"`);
-            }
-
-            // Extrai outros campos
-            startTime = cells[0].innerText.trim();
-            severity = cells[4].innerText.trim();
-            host = cells[8].innerText.trim();
-            problem = cells[9].innerText.trim();
-
-            alertData.push({ host, problem, severity, startTime, durationStr });
         });
-        return alertData;
+
+        return alerts;
     });
-    return alerts;
+
+    console.log(`✅ Extraídos ${alertData.length} alertas da página.`);
+    return alertData;
 }
 
 /**
  * Função para extrair alertas do dashboard usando a página autenticada
  */
 async function viewAlerts(page) {
-    console.log('🟡 Verificando alertas...');
-    await page.goto(URL_DASHBOARD, { waitUntil: 'networkidle0' });
+    console.log("🟡 Verificando alertas...");
+    await page.goto(URL_DASHBOARD, { waitUntil: "networkidle0" });
     const alerts = await extractAlerts(page);
     return alerts;
 }
@@ -335,7 +373,7 @@ async function sendMassiveMessage(controleNumber, count) {
  */
 async function processAlerts() {
     const browser = await puppeteer.launch({
-        headless: true,
+        headless: false,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
@@ -372,7 +410,8 @@ async function processAlerts() {
         let newAlerts = [];
 
         for (let alert of alerts) {
-            const key = `${alert.host}|${alert.problem}|${alert.startTime}`;
+            const normalizedStartTime = normalizeTime(alert.startTime);
+            const key = `ID${String(nextAlertId).padStart(7, '0')}|${alert.host}|${alert.problem}|${normalizedStartTime}`;
 
             // Verifica se já está no cache
             if (cacheSet.has(key)) {
@@ -396,6 +435,7 @@ async function processAlerts() {
             // Se chegou até aqui, é elegível
             console.log(`✅ Alerta elegível: ${alert.host} - ${alert.problem} (${mins.toFixed(1)}min)`);
             newAlerts.push({ ...alert, uniqueKey: key });
+            nextAlertId++; // Incrementa o ID para o próximo alerta elegível
         }
 
         console.log(`🔵 Alertas novos elegíveis: ${newAlerts.length} (Total de alertas: ${totalAlerts})`);
