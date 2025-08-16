@@ -244,7 +244,7 @@ async function checkZabbixConnection(browser) {
         return page;
     } catch (error) {
         console.error('❌ Falha ao conectar ao Zabbix.');
-        const message = "⚠ Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
+        const message = "⚠ Houve problemas ao tentar conectar no Zabbix da NippoKar (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
         enqueueMessage({ chatId: controleNumber, message });
         console.log('🛑 Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
         return null;

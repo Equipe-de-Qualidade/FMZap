@@ -184,10 +184,10 @@ async function checkZabbixConnection(browser) {
         let message = '';
         switch (error.message) {
             case 'Timeout ou falha de navegação':
-                message = "⚠ Falha na conexão: Timeout ou problema na navegação. Verifique a VPN e a rede.";
+                message = "⚠ Falha na conexão da MLGomes: Timeout ou problema na navegação. Verifique a VPN e a rede.";
                 break;
             case 'Erro de credenciais':
-                message = "⚠ Erro de login: Usuário ou senha inválidos no Zabbix. Favor revisar credenciais.";
+                message = "⚠ Erro de login: Usuário ou senha inválidos no Zabbix da MLGomes. Favor revisar credenciais.";
                 break;
             default:
                 message = `⚠ Erro desconhecido ao tentar logar no Zabbix: ${error.message}`;

@@ -233,7 +233,7 @@ async function checkZabbixConnection() {
         return true;
     } catch (error) {
         console.error('? Falha ao conectar ao Zabbix:', error.message);
-        const message = "?? Houve problemas ao tentar conectar no Zabbix (Prov�vel queda de VPN).\nCancelado a execu��o do script. Recomendado a an�lise do Analista";
+        const message = "?? Houve problemas ao tentar conectar no Zabbix da MLGomes (Prov�vel queda de VPN).\nCancelado a execu��o do script. Recomendado a an�lise do Analista";
         // Aguarda envio da mensagem antes de finalizar
         await enqueueMessage({ chatId: INTERNAL_GRUPO, message });
         console.log('?? Erro de conex�o com o Zabbix detectado. Mensagem enviada. Encerrando execu��o.');
