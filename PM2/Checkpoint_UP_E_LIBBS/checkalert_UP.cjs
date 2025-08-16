@@ -440,7 +440,7 @@ function formatToWhatsappId(phone) {
  * Função para enviar mensagem de alerta para os plantonistas
  */
 async function sendAlertMessage(chatId, alert) {
-    const plantas = getPlantonistasAtuais();
+    const plantas = getPlantonistaAtual();
     const marcacoes = plantas
         .flatMap(p => p.contatos)
         .filter(Boolean)
