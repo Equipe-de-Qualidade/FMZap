@@ -66,6 +66,25 @@ function getPlantonistaAtual() {
 
 
 const plantonista = getPlantonistaAtual();
+/**
+ * Lista de plantonistas atuais
+ */
+function getPlantonistasAtuais() {
+    try{
+        const filePath = path.join(__dirname, 'Plantonistas_UP.json');
+        const data = fs.readFileSync(filePath, 'utf8');
+        const plantonistas = JSON.parse(data);
+        if(!Array.isArray(plantonistas)) {
+            console.error('⚠️ Formato inválido no arquivo Plantonistas_UP.json');
+            return [];
+        }
+        return plantonistas;
+    }catch (error) {
+        console.error('❌ Erro ao ler o arquivo Plantonistas_UP.json:', error);
+        return [];
+    }
+}
+
 if (plantonista) {
     console.log(`👤 Plantonista atual: ${plantonista.nome}`);
     console.log(`📱 Contatos: ${plantonista.contatos.join(', ')}`);
@@ -440,7 +459,8 @@ function formatToWhatsappId(phone) {
  * Função para enviar mensagem de alerta para os plantonistas
  */
 async function sendAlertMessage(chatId, alert) {
-    const plantas = getPlantonistaAtual();
+    const plantas = getPlantonistasAtuais();
+    console.log(`Plantonistas encontrados: ${plantas.length}`);
     const marcacoes = plantas
         .flatMap(p => p.contatos)
         .filter(Boolean)
