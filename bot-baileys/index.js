@@ -16,10 +16,18 @@ import Pino from "pino" // Biblioteca de logging
 import express from "express" // framework web
 import bodyParser from "body-parser" // para garantir compatibilidade
 import dotenv from "dotenv"
-dotenv.config({ path: "../.env" }) // Carrega variáveis de ambiente do arquivo .env
+import {fileURLToPath} from "url"
+import path from "path"
+
+// Caminho absoluto do arquivo atual
+const __filename = fileURLToPath(import.meta.url) // Arquivo atual
+const __dirname = path.dirname(__filename) // Diretório do arquivo atual
+dotenv.config({ path: path.resolve(__dirname, "../.env") }) // Carrega o .env corretamente
+
 
 
 const API_TOKEN = process.env.API_TOKEN
+const API_PORT = process.env.API_PORT
 
 const app = express(); // cria a aplicação express
 app.use(bodyParser.json()); // para garantir compatibilidade com requisições JSON
@@ -73,9 +81,10 @@ async function startBot() {
     });
 
     // Inicia o servidor HTTP
-    app.listen(3000, () => {
-        console.log('Servidor rodando na porta 3000');
+    app.listen(API_PORT, () => {
+        console.log(`Servidor rodando na porta ${API_PORT}`);
     });
+
 
     // Evento de atualização da conexão
     sock.ev.on("connection.update", (update) => {

@@ -1,0 +1,8 @@
+sudo apt update
+sudo apt install -y nodejs npm
+node -v
+npm -v
+
+
+cd bot-baileys/
+npm install @whiskeysockets/baileys @hapi/boom qrcode-terminal pino express body-parser dotenv
