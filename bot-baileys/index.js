@@ -112,9 +112,15 @@ async function startBot() {
 
         // ignora mensagens vazias, do próprio bot ou de status
         if (!msg.message || msg.key.fromMe || msg.key.remoteJid === "status@broadcast") return
+       
+        const chatId = msg.key.remoteJid
 
-        const sender = msg.key.remoteJid // Identifica o remetente da mensagem
+        if(!msg.message || msg.key.fromMe || msg.key.remoteJid === "status@broadcast") return
         
+        if(chatId.endsWith("@lid")){
+            chatId = chatId.replace("@lid", "@s.whatsapp.net")
+        }
+
         /**
          * Extrai o texto da mensagem, considerando diferentes tipos de mensagens
          */
@@ -128,7 +134,7 @@ async function startBot() {
         if (!text.trim()) return
 
         // Loga a mensagem recebida
-        console.log(`📩 Nova mensagem de ${sender}: ${text}`)
+        console.log(`📩 Nova mensagem de ${chatId}: ${text}`)
 
         // Lógica de respostas automáticas
         const lower = text.toLowerCase()
@@ -136,10 +142,10 @@ async function startBot() {
          * Responde com base no conteúdo da mensagem recebida
          */
         if ([`oi`, `olá`, `ola`, `bom dia`, `boa tarde`, `boa noite`].includes(lower)) {
-            await sock.sendMessage(sender, { text: "Oi! Tudo bem? 👋 Eu sou o *bot FMZap!* No que posso te ajudar?" })
+            await sock.sendMessage(chatId, { text: "Oi! Tudo bem? 👋 Eu sou o *bot FMZap!* No que posso te ajudar?" })
         } 
         else if ([`Ok`,`ok`,`OK`].includes(lower)) {
-            await sock.sendMessage(sender, {
+            await sock.sendMessage(chatId, {
                 text: "Entendido."
             })
         }
