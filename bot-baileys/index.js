@@ -6,10 +6,8 @@
 /**
  * Importações necessárias
  */
-import makeWASocket, {
-    DisconnectReason,
-    useMultiFileAuthState
-} from "@whiskeysockets/baileys" // Biblioteca Baileys para WhatsApp
+import baileys from "@whiskeysockets/baileys"
+const { makeWASocket, DisconnectReason, useMultiFileAuthState } = baileys // Biblioteca Baileys para WhatsApp
 import { Boom } from "@hapi/boom" // Biblioteca para manipulação de erros
 import qrcode from "qrcode-terminal" // Biblioteca para gerar QR codes no terminal
 import Pino from "pino" // Biblioteca de logging
@@ -138,17 +136,6 @@ async function startBot() {
 
         // Lógica de respostas automáticas
         const lower = text.toLowerCase()
-        /**
-         * Responde com base no conteúdo da mensagem recebida
-         */
-        if ([`oi`, `olá`, `ola`, `bom dia`, `boa tarde`, `boa noite`].includes(lower)) {
-            await sock.sendMessage(chatId, { text: "Oi! Tudo bem? 👋 Eu sou o *bot FMZap!* No que posso te ajudar?" })
-        } 
-        else if ([`Ok`,`ok`,`OK`].includes(lower)) {
-            await sock.sendMessage(chatId, {
-                text: "Entendido."
-            })
-        }
     })
 }
 
