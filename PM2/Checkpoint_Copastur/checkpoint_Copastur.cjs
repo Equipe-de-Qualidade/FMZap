@@ -30,14 +30,8 @@ const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
  */
 console.log('🟩 Iniciando o checkpoint da COPASTUR...');
 checkCOPASTURCheckpointAndSend()
-    .then(() => {
-        console.log('🟩 Checkpoint concluído.');
-        process.exit(0);
-    })
-    .catch(error => {
-        console.error('🔴 Erro na execução do checkpoint:', error);
-        process.exit(1);
-    });
+    .then(() => console.log('🟩 Checkpoint concluído.'))
+    .catch(error => console.error('🔴 Erro na execução do checkpoint:', error));
 
 /**
  * Função auxiliar para aguardar um determinado tempo (em ms)
@@ -220,52 +214,102 @@ async function enviarMensagem(screenshotPath, captionMessage, chatId, tentativas
  * CHECKPOINT – ACESSAR THREAT HUNTER DO WAZUH 4.12
  */
 async function checkCOPASTURCheckpointAndSend() {
+
+    process.on("unhandledRejection", (reason) => {
+        console.error("⚠ UnhandledRejection:", reason);
+    });
+
+    process.on("uncaughtException", (err) => {
+        console.error("⚠ UncaughtException:", err);
+    });
+
+    /**
+     * Puppeteer – Configuração para evitar crash no Threat Hunter
+     */
     const browser = await puppeteer.launch({
         headless: false,
-        defaultViewport: null,
+        ignoreHTTPSErrors: true,
         args: [
             '--no-sandbox',
             '--disable-setuid-sandbox',
-            '--window-size=1920,1080'
+
+            '--ignore-certificate-errors',
+            '--allow-insecure-localhost',
+
+            '--disable-gpu',
+            '--disable-webgl',
+            '--disable-webgl2',
+            '--disable-accelerated-2d-canvas',
+            '--disable-software-rasterizer',
+
+            '--disable-dev-shm-usage',
+
+            '--no-default-browser-check',
+            '--no-first-run',
+            '--disable-features=IsolateOrigins,site-per-process'
         ]
     });
 
     const page = await browser.newPage();
+
+    page.on("pageerror", (err) => console.error("⚠ Erro no carregamento da página:", err));
+    page.on("error", (err) => console.error("⚠ Erro do Puppeteer:", err));
+
     await page.setViewport({ width: 1920, height: 1080 });
 
     try {
         /**
-         * LOGIN NO WAZUH 4.12
-        */
-        await page.goto(`${COPASTUR_WAZUH_URL}/app/login`, { waitUntil: 'networkidle2' });
+         * LOGIN NO WAZUH – Fluxo compatível com Wazuh 4.12
+         */
+        await page.goto(`${COPASTUR_WAZUH_URL}login`, {
+            waitUntil: 'networkidle0',
+            timeout: 90000
+        });
 
-        await page.type('input[data-test-subj="user-name"]', COPASTUR_USERNAME);
-        await page.type('input[data-test-subj="password"]', COPASTUR_PASSWORD);
+        await page.type('input[data-test-subj="user-name"]', COPASTUR_USERNAME, { delay: 50 });
+        await page.type('input[data-test-subj="password"]', COPASTUR_PASSWORD, { delay: 50 });
 
-        await page.click('button[data-test-subj="loginButton"]');
-
-        await page.waitForNavigation({ waitUntil: 'networkidle2' });
-
-        console.log("🟩 Login efetuado no Wazuh 4.12.");
+        await page.click('button[data-test-subj="submit"]');
+        console.log("🟩 Login efetuado, aguardando criação da sessão...");
 
         /**
-         * ACESSAR THREAT HUNTER
+         * ESSENCIAL: aguardar sessão inicial
          */
-        await page.goto(`${COPASTUR_WAZUH_URL}/app/wazuh-threat-hunting`, {
-            waitUntil: 'networkidle2'
+        await wait(5000);
+
+        /**
+         * Wazuh 4.12 → sempre carregar o dashboard antes do Threat Hunter
+         */
+        await page.goto(`${COPASTUR_WAZUH_URL}app/wz-home`, {
+            waitUntil: 'networkidle0',
+            timeout: 90000
+        });
+
+        console.log("🟩 Dashboard carregado, indo para Threat Hunter...");
+
+        /**
+         * URL correta do Threat Hunter no Wazuh 4.12
+         */
+        await page.goto(`${COPASTUR_WAZUH_URL}threat-hunting#/overview/?tab=general&tabView=dashboard&_a=(filters:!(),query:(language:kuery,query:''))&_g=(filters:!(),refreshInterval:(pause:!t,value:0),time:(from:now-6h,to:now))`, {
+            waitUntil: 'networkidle0',
+            timeout: 120000
         });
 
         /**
-         * ESPERAR O THREAT HUNTER CARREGAR
+         * Aguardar renderização final
          */
-        await page.waitForSelector('[data-test-subj="threatHuntingPage"]', {
-            timeout: 20000
-        });
-
-        console.log("🟩 Threat Hunter carregado.");
+        await wait(8000);
 
         /**
-         * CAPTURAR A TELA
+         * Este seletor é o que SEMPRE existe no 4.12
+         */
+        await page.waitForSelector('.euiLoadingSpinner', { hidden: true }, { timeout: 60000 });
+
+        console.log("🟩 Threat Hunter carregado sem crash.");
+
+
+        /**
+         * SALVAR PRINT
          */
         const imgDir = path.dirname(COPASTUR_IMG_PATH);
         if (!fs.existsSync(imgDir)) fs.mkdirSync(imgDir, { recursive: true });
@@ -277,13 +321,25 @@ async function checkCOPASTURCheckpointAndSend() {
 
         console.log(`📸 Screenshot salvo em ${COPASTUR_IMG_PATH}`);
 
+        /**
+         * Enviar WhatsApp/Telegram
+         */
         await sendImageToWhatsAppCOPASTUR();
 
+        try { await browser.close(); } catch {}
+
     } catch (error) {
-        console.error("Erro ao capturar Threat Hunter:", error);
-        enqueueMessage({ chatId: INTERNAL_GRUPO, message: `❌ Erro Threat Hunter: ${error.message}` });
-    } finally {
-        await browser.close();
+
+        console.error("🔴 Erro ao capturar Threat Hunter:", error);
+
+        enqueueMessage({
+            chatId: INTERNAL_GRUPO,
+            message: `❌ Erro Threat Hunter: ${error.message}`
+        });
+
+        try { await browser.close(); } catch {}
+
+        return;
     }
 }
 
