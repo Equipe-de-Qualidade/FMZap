@@ -227,7 +227,7 @@ async function checkCOPASTURCheckpointAndSend() {
      * Puppeteer – Configuração para evitar crash no Threat Hunter
      */
     const browser = await puppeteer.launch({
-        headless: false,
+        headless: true,
         ignoreHTTPSErrors: true,
         args: [
             '--no-sandbox',
@@ -362,7 +362,7 @@ async function sendImageToWhatsAppCOPASTUR() {
             hour12: false
         });
 
-        const mensagem = `Checkpoint ${dataHora} - Threat Hunter\n\nEquipe BOC`;
+        const mensagem = `*Checkpoint - WAZUH [COPASTUR]*⏱️ Período das últimas 6 horas.\n\n*Equipe BOC*\n*Core | Technolgies*`;
 
         await enviarMensagem(COPASTUR_IMG_PATH, mensagem, COPASTUR_CHAT_ID);
         console.log("Imagem enviada com sucesso!");
