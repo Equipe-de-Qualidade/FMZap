@@ -1,6 +1,0 @@
-2025/05/29-20:29:35.379 94c0 Reusing MANIFEST /home/matheus/Documentos/Projetos/FMZap/PM2/Checkpoint_UP_E_LIBBS/teams_user_data/Default/WebStorage/5/IndexedDB/indexeddb.leveldb/MANIFEST-000001
-2025/05/29-20:29:35.379 94c0 Recovering log #3
-2025/05/29-20:29:35.387 94c0 Reusing old log /home/matheus/Documentos/Projetos/FMZap/PM2/Checkpoint_UP_E_LIBBS/teams_user_data/Default/WebStorage/5/IndexedDB/indexeddb.leveldb/000003.log 
-2025/05/29-20:29:51.985 94c1 Level-0 table #5: started
-2025/05/29-20:29:52.064 94c1 Level-0 table #5: 2315715 bytes OK
-2025/05/29-20:29:52.070 94c1 Delete type=0 #3

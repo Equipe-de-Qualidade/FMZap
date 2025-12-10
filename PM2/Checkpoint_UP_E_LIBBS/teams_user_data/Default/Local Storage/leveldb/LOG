@@ -1,8 +1,0 @@
-2025/05/29-21:11:26.412 a792 Reusing MANIFEST /home/matheus/Documentos/Projetos/FMZap/PM2/Checkpoint_UP_E_LIBBS/teams_user_data/Default/Local Storage/leveldb/MANIFEST-000001
-2025/05/29-21:11:26.420 a792 Recovering log #37
-2025/05/29-21:11:26.421 a792 Level-0 table #40: started
-2025/05/29-21:11:26.426 a792 Level-0 table #40: 151783 bytes OK
-2025/05/29-21:11:26.431 a792 Delete type=0 #37
-2025/05/29-21:14:25.481 a794 Level-0 table #43: started
-2025/05/29-21:14:25.485 a794 Level-0 table #43: 94756 bytes OK
-2025/05/29-21:14:25.488 a794 Delete type=0 #41
