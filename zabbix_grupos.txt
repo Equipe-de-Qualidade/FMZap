@@ -1,0 +1,61 @@
+19;Applications
+239;Belenus - Firewalls
+241;Belenus - IPSEC
+255;Belenus - Zabbix Proxy
+173;CNPEM
+257;CNPEM - URLs
+35;CORE
+226;CORE - Negados NOC
+37;CORE - ZABBIX
+259;Coretech
+20;Databases
+5;Discovered hosts
+254;ELSYS
+7;Hypervisors
+237;Libbs
+240;Links Internet Belenus
+178;Links Internet Nippokar
+27;MAXION
+28;MAXION - VMWARE
+29;MAXION - VMWARE HVS
+30;MAXION - VMWARE VMS
+256;NPK - Zabbix Proxy
+177;Nippokar
+174;Nippokar - Firewalls
+243;Switch Belenus
+238;TESTE
+190;Templates
+206;UP
+227;UP - Banco de dados
+228;UP - CB Bradesco
+216;UP - CB ITAU
+217;UP - CLONE
+222;UP - Control-M
+242;UP - DB
+244;UP - Database
+229;UP - Firewall
+218;UP - Gateway
+219;UP - HST
+231;UP - Host Ping
+220;UP - IIS
+223;UP - INFRA
+208;UP - Links
+236;UP - Linux
+224;UP - Ping
+232;UP - REPORTS
+209;UP - S.O
+212;UP - SP
+225;UP - Sem Telegram
+210;UP - Sensores
+221;UP - Servidores Linux
+211;UP - Servidores Windows
+213;UP - Switches
+233;UP - TSM
+214;UP - VIX
+207;UP - VMWARE
+234;UP - VT
+248;UP - Web Monitoring Certificate
+235;UP - Windows
+230;UP-Inners
+6;Virtual machines
+4;Zabbix servers

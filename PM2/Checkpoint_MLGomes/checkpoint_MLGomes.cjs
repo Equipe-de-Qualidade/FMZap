@@ -287,7 +287,23 @@ async function checkpointZabbix() {
         });
 
         await page.evaluate(() => {
+
             document.body.style.zoom = "110%";
+
+            const seletores = [
+                'form[name="zbx_filter"]',
+                '.filter-space',
+                '.filter-container',
+                '.filter-forms',
+                '#filter-form'
+            ];
+
+            seletores.forEach(selector => {
+                document.querySelectorAll(selector).forEach(el => {
+                    el.remove();
+                });
+            });
+
         });
         await new Promise(resolve => setTimeout(resolve, 2000));
 
@@ -299,7 +315,7 @@ async function checkpointZabbix() {
         const screenshotPath = path.join(imgDir, 'print_checkpoint_mlgomes.png');
         await page.screenshot({
             path: screenshotPath,
-            clip: { x: 0, y: 0, width: 1920, height: 1080 }
+            fullPage: false
         });
         console.log(`? Print salvo em ${screenshotPath}`);
 
@@ -308,7 +324,7 @@ async function checkpointZabbix() {
             minute: '2-digit',
             hour12: false
         });
-        const captionMessage = `Checkpoint ${horaExecucao} - Monitoramento MLGomes\n\nEquipe BOC`;
+        const captionMessage = `*Checkpoint - ZABBIX [MLGOMES]*\n\n⏱️ Período atual do monitoramento.\n\n*Equipe BOC*\n*Core | Technologies*`;
 
         await enviarMensagem(screenshotPath, captionMessage);
 

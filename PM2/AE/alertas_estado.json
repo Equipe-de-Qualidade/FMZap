@@ -1,0 +1,83 @@
+{
+  "vmbarq01 | 10.2.6.136 (Arquivos)|Service down AEServer Arquivos|P2": {
+    "firstSeenAt": 1780740461699,
+    "notified": false,
+    "alerta": {
+      "host": "vmbarq01 | 10.2.6.136 (Arquivos)",
+      "severity": "P2",
+      "problem": "Service down AEServer Arquivos"
+    }
+  },
+  "vmbarq01 | 10.2.6.136 (Arquivos)|Memória disponível 5.98 % - S.O Windows|P2": {
+    "firstSeenAt": 1780741001908,
+    "notified": false,
+    "alerta": {
+      "host": "vmbarq01 | 10.2.6.136 (Arquivos)",
+      "severity": "P2",
+      "problem": "Memória disponível 5.98 % - S.O Windows"
+    }
+  },
+  "vmbarq01 | 10.2.6.136 (Arquivos)|Agente Zabbix está inacessível|P2": {
+    "firstSeenAt": 1780741481879,
+    "notified": false,
+    "alerta": {
+      "host": "vmbarq01 | 10.2.6.136 (Arquivos)",
+      "severity": "P2",
+      "problem": "Agente Zabbix está inacessível"
+    }
+  },
+  "vmaadj01pbl | 10.101.1.80 (AEDJ Fotos e Agências Internacionais)|Processo ag2pal indisponível|P2": {
+    "firstSeenAt": 1780742211724,
+    "notified": false,
+    "alerta": {
+      "host": "vmaadj01pbl | 10.101.1.80 (AEDJ Fotos e Agências Internacionais)",
+      "severity": "P2",
+      "problem": "Processo ag2pal indisponível"
+    }
+  },
+  "srvot02nacsp3 | 10.1.2.102 (Onetick Nacional)|O servidor está com 93.75% de load no Linux|P2": {
+    "firstSeenAt": 1780744680418,
+    "notified": false,
+    "alerta": {
+      "host": "srvot02nacsp3 | 10.1.2.102 (Onetick Nacional)",
+      "severity": "P2",
+      "problem": "O servidor está com 93.75% de load no Linux"
+    }
+  },
+  "srvot01nacsp3 | 10.1.2.101 (Onetick Nacional)|O servidor está com 100.41% de load no Linux|P2": {
+    "firstSeenAt": 1780744680418,
+    "notified": false,
+    "alerta": {
+      "host": "srvot01nacsp3 | 10.1.2.101 (Onetick Nacional)",
+      "severity": "P2",
+      "problem": "O servidor está com 100.41% de load no Linux"
+    }
+  },
+  "srvot02nacsp3 | 10.1.2.102 (Onetick Nacional)|O servidor está com 85.56% de load no Linux|P2": {
+    "firstSeenAt": 1780745460581,
+    "notified": false,
+    "alerta": {
+      "host": "srvot02nacsp3 | 10.1.2.102 (Onetick Nacional)",
+      "severity": "P2",
+      "problem": "O servidor está com 85.56% de load no Linux"
+    }
+  },
+  "srvot01nacsp3 | 10.1.2.101 (Onetick Nacional)|O servidor está com 97.38% de load no Linux|P2": {
+    "firstSeenAt": 1780745460581,
+    "notified": false,
+    "alerta": {
+      "host": "srvot01nacsp3 | 10.1.2.101 (Onetick Nacional)",
+      "severity": "P2",
+      "problem": "O servidor está com 97.38% de load no Linux"
+    }
+  },
+  "vmbcalc01ponline | 10.2.6.80 (OnlineFields)|OnlineFields indisponível|P2": {
+    "firstSeenAt": 1780745760623,
+    "notified": false,
+    "alerta": {
+      "host": "vmbcalc01ponline | 10.2.6.80 (OnlineFields)",
+      "severity": "P2",
+      "problem": "OnlineFields indisponível"
+    }
+  }
+}

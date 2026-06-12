@@ -1,0 +1,6 @@
+2026/06/08-02:58:13.805 d64 Reusing MANIFEST C:\Users\MatheusAlvesdeBarros\Documents\GitHub\FMZap\.wwebjs_auth\session\Default\Local Storage\leveldb/MANIFEST-000001
+2026/06/08-02:58:13.867 d64 Recovering log #13
+2026/06/08-02:58:13.888 d64 Reusing old log C:\Users\MatheusAlvesdeBarros\Documents\GitHub\FMZap\.wwebjs_auth\session\Default\Local Storage\leveldb/000013.log 
+2026/06/08-04:03:48.084 d64 Level-0 table #17: started
+2026/06/08-04:03:48.095 d64 Level-0 table #17: 14938 bytes OK
+2026/06/08-04:03:48.099 d64 Delete type=0 #13

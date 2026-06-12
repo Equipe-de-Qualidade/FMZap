@@ -14,7 +14,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 // Debug para verificar se as variáveis foram carregadas
 console.log("Verificando variáveis de ambiente:");
-console.log(`ZABBIX_UP_URL: ${process.env.ZABBIX_UP_URL ? "Carregado" : "Não carregado"}`);
+console.log(`ZABBIX_UP_134_URL: ${process.env.ZABBIX_UP_134_URL ? "Carregado" : "Não carregado"}`);
 console.log(`API_TOKEN: ${process.env.API_TOKEN ? "Carregado" : "Não carregado"}`);
 
 // Verifica se o token da API está disponível
@@ -27,11 +27,11 @@ if (!process.env.API_TOKEN) {
 /**
  * Configurações do Zabbix
  */
-const ZABBIX_LOGIN_URL = process.env.ZABBIX_UP_URL;
+const ZABBIX_LOGIN_URL = process.env.ZABBIX_UP_134_URL;
 const ZABBIX_DASHBOARD_URL = ZABBIX_LOGIN_URL.replace('/index.php', '/zabbix.php?action=dashboard.view&ddreset=1');
-const USERNAME = process.env.ZABBIX_UP_USERNAME;
-const PASSWORD = process.env.ZABBIX_UP_PASSWORD;
-const Grupo_UP = process.env.WHATSAPP_GRUPO_UP;
+const USERNAME = process.env.ZABBIX_UP_134_USERNAME;
+const PASSWORD = process.env.ZABBIX_UP_134_PASSWORD;
+const Grupo_UP = process.env.WHATSAPP_GRUPO_UP_134;
 const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
 
 /**
@@ -391,7 +391,7 @@ async function checkpointZabbix() {
         console.log(`✅ Print salvo em ${screenshotPath}`);
 
         const horaExecucao = new Date().toLocaleTimeString('pt-br', { hour: '2-digit', minute: '2-digit', hour12: false });
-        const captionMessage = `Checkpoint ${horaExecucao} - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
+        const captionMessage = `*Checkpoint - ZABBIX [UP BRASIL]*\n\n⏱️ Período atual do monitoramento.\n\n*Equipe BOC*\n*Core | Technologies*`;
 
         await enviarMensagem(screenshotPath, captionMessage);
 

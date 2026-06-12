@@ -349,7 +349,7 @@ async function checkpointZabbix() {
         console.log(`✅ Print salvo em ${screenshotPath}`);
 
         const horaExecucao = new Date().toLocaleTimeString('pt-br', { hour: '2-digit', minute: '2-digit', hour12: false });
-        const captionMessage = `Checkpoint ${horaExecucao} - Alertas Gerais, ControlM e Firewalls\n\nEquipe BOC`;
+        const captionMessage = `*Checkpoint - ZABBIX [NIPPOKAR]*\n\n⏱️ Período atual do monitoramento.\n\n*Equipe BOC*\n*Core | Technologies*`;
 
         await enviarMensagem(screenshotPath, captionMessage);
 

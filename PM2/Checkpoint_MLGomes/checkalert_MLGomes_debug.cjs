@@ -1,5 +1,5 @@
 /**
- * APIs importadas para a execução do código
+ * APIs importadas para a execuï¿½ï¿½o do cï¿½digo
  */
 require('module').globalPaths.push('../../node_modules');
 const os = require('os');
@@ -10,11 +10,11 @@ const { exec } = require('child_process');
 const http = require('http');
 const dotenv = require('dotenv');
 
-// Carrega as variáveis de ambiente do arquivo .env
+// Carrega as variï¿½veis de ambiente do arquivo .env
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
- * Configurações do Zabbix
+ * Configuraï¿½ï¿½es do Zabbix
  */
 const ZABBIX_LOGIN_URL = process.env.ZABBIX_MLGOMES_URL;
 const URL_BASE = ZABBIX_LOGIN_URL.replace('/index.php', '');
@@ -23,26 +23,28 @@ const USERNAME = process.env.ZABBIX_MLGOMES_USERNAME;
 const PASSWORD = process.env.ZABBIX_MLGOMES_PASSWORD;
 
 /**
- * Configurações do WhatsApp
+ * Configuraï¿½ï¿½es do WhatsApp
  */
 const chatId = process.env.WHATSAPP_GRUPO_MLGOMES; // Grupo do cliente para envio de alertas
 const controleNumber = process.env.WHATSAPP_GRUPO_CONTROLE; // Grupo interno para aviso em caso de massiva
 
 /**
- * Variáveis globais e cache
+ * Variï¿½veis globais e cache
  */
-let cacheFile = path.join(__dirname, 'cache_MLGOMES.json'); // Nome específico do cache
+let cacheFile = path.join(__dirname, 'cache_MLGOMES.json'); // Nome especï¿½fico do cache
+let estadoFile = path.join(__dirname, 'estado_alertas_MLGOMES.json'); // Arquivo de estado para normalizaÃ§Ã£o
 const MIN_DURATION = 2; // minutos
 const MAX_DURATION = 7; // minutos
+let alertasEstado = new Map(); // Map para rastrear estado dos alertas
 
 /**
- * Função para enviar mensagem para a API WhatsApp
+ * Funï¿½ï¿½o para enviar mensagem para a API WhatsApp
  */
 async function enviarParaApi(data) {
     return new Promise((resolve, reject) => {
         const jsonData = JSON.stringify(data);
 
-        // Obtém o token da API do arquivo .env
+        // Obtï¿½m o token da API do arquivo .env
         const apiToken = process.env.API_TOKEN;
 
         const options = {
@@ -53,7 +55,7 @@ async function enviarParaApi(data) {
             headers: {
                 'Content-Type': 'application/json',
                 'Content-Length': Buffer.byteLength(jsonData),
-                'X-API-Token': apiToken // Adiciona o token no cabeçalho
+                'X-API-Token': apiToken // Adiciona o token no cabeï¿½alho
             }
         };
 
@@ -88,7 +90,7 @@ async function enviarParaApi(data) {
 }
 
 /**
- * Função para carregar o cache de alertas já enviados
+ * Funï¿½ï¿½o para carregar o cache de alertas jï¿½ enviados
  */
 function loadCache() {
     if (fs.existsSync(cacheFile)) {
@@ -105,7 +107,7 @@ function loadCache() {
 }
 
 /**
- * Função para salvar o cache atualizado
+ * Funï¿½ï¿½o para salvar o cache atualizado
  */
 function saveCache(cache) {
     try {
@@ -114,9 +116,35 @@ function saveCache(cache) {
         console.error('Erro ao salvar o cache:', err);
     }
 }
+/**
+ * FunÃ§Ã£o para carregar o estado dos alertas (para normalizaÃ§Ã£o)
+ */
+function carregarEstado() {
+    if (!fs.existsSync(estadoFile)) return;
+    try {
+        const data = JSON.parse(fs.readFileSync(estadoFile, 'utf8'));
+        alertasEstado = new Map(Object.entries(data));
+        console.log('âœ… Estado de alertas carregado');
+    } catch (e) {
+        console.error(`Erro carregando estado: ${e.message}`);
+    }
+}
 
 /**
- * Função para envio de mensagens
+ * FunÃ§Ã£o para salvar o estado dos alertas
+ */
+function salvarEstado() {
+    try {
+        fs.writeFileSync(
+            estadoFile,
+            JSON.stringify(Object.fromEntries(alertasEstado), null, 2)
+        );
+    } catch (err) {
+        console.error('Erro ao salvar estado:', err);
+    }
+}
+/**
+ * Funï¿½ï¿½o para envio de mensagens
  */
 function enqueueMessage({ chatId, message }) {
     enviarParaApi({
@@ -127,9 +155,16 @@ function enqueueMessage({ chatId, message }) {
         .then(() => console.log(`Mensagem enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
 }
-
 /**
- * Função para fazer login no Zabbix e retornar a página autenticada
+ * FunÃ§Ã£o para enviar mensagem de normalizaÃ§Ã£o
+ */
+async function enviarNormalizacao(chatId, alerta) {
+    const mensagem = `*âœ… Evento normalizado:*\n\n*ğŸ–¥ï¸ Host:* ${alerta.host}\n*ğŸ“‹ Evento:* ${alerta.problem}\n*âš ï¸ Severidade:* ${alerta.severity}\n\nO alerta nÃ£o estÃ¡ mais ativo no monitoramento.\n\n*Equipe BOC*\n*Core | Technologies*`;
+    console.log(`ğŸŸ¢ Enviando normalizaÃ§Ã£o: ${alerta.host} - ${alerta.problem}`);
+    enqueueMessage({ chatId, message: mensagem });
+}
+/**
+ * Funï¿½ï¿½o para fazer login no Zabbix e retornar a pï¿½gina autenticada
  */
 async function loginZabbix(browser) {
     console.log('?? Realizando login no Zabbix...');
@@ -152,40 +187,40 @@ async function loginZabbix(browser) {
 }
 
 /**
- * Função para verificar a conexão com o Zabbix e retornar a página autenticada
+ * Funï¿½ï¿½o para verificar a conexï¿½o com o Zabbix e retornar a pï¿½gina autenticada
  */
 async function checkZabbixConnection(browser) {
-    console.log('?? Verificando conexão com o Zabbix...');
+    console.log('?? Verificando conexï¿½o com o Zabbix...');
     try {
         const page = await loginZabbix(browser);
-        console.log('? Conexão com o Zabbix bem-sucedida.');
+        console.log('? Conexï¿½o com o Zabbix bem-sucedida.');
         return page;
     } catch (error) {
         console.error('? Falha ao conectar ao Zabbix.');
-        const message = "? Houve problemas ao tentar conectar no Zabbix (Provável queda de VPN).\nCancelado a execução do script. Recomendado a análise do Analista!";
+        const message = "? Houve problemas ao tentar conectar no Zabbix (Provï¿½vel queda de VPN).\nCancelado a execuï¿½ï¿½o do script. Recomendado a anï¿½lise do Analista!";
         enqueueMessage({ chatId: controleNumber, message });
-        console.log('?? Erro de conexão com o Zabbix detectado. Enviando mensagem e interrompendo execução.');
+        console.log('?? Erro de conexï¿½o com o Zabbix detectado. Enviando mensagem e interrompendo execuï¿½ï¿½o.');
         return null;
     }
 }
 
 /**
- * Função auxiliar para converter duração (ex.: "3m20s", "1h2m", "4m 39s") em minutos
+ * Funï¿½ï¿½o auxiliar para converter duraï¿½ï¿½o (ex.: "3m20s", "1h2m", "4m 39s") em minutos
  */
 function parseDurationToMinutes(durationStr) {
     if (!durationStr || typeof durationStr !== 'string') {
-        console.log(`?? Duração inválida: "${durationStr}"`);
+        console.log(`?? Duraï¿½ï¿½o invï¿½lida: "${durationStr}"`);
         return 0;
     }
 
-    console.log(`?? Parseando duração: "${durationStr}"`);
+    console.log(`?? Parseando duraï¿½ï¿½o: "${durationStr}"`);
 
     let hours = 0, minutes = 0, seconds = 0;
 
-    // Remove espaços extras e normaliza
+    // Remove espaï¿½os extras e normaliza
     const normalized = durationStr.replace(/\s+/g, ' ').trim();
 
-    // Padrões possíveis:
+    // Padrï¿½es possï¿½veis:
     // "4m 39s", "1h 2m", "45s", "2h", "30m"
     const matchH = normalized.match(/(\d+)h/i);
     if (matchH) {
@@ -193,7 +228,7 @@ function parseDurationToMinutes(durationStr) {
         console.log(`  Horas encontradas: ${hours}`);
     }
 
-    const matchM = normalized.match(/(\d+)m(?!s)/i); // m mas não ms
+    const matchM = normalized.match(/(\d+)m(?!s)/i); // m mas nï¿½o ms
     if (matchM) {
         minutes = parseInt(matchM[1]);
         console.log(`  Minutos encontrados: ${minutes}`);
@@ -212,7 +247,7 @@ function parseDurationToMinutes(durationStr) {
 }
 
 /**
- * Função para extrair alertas de uma página do Zabbix
+ * Funï¿½ï¿½o para extrair alertas de uma pï¿½gina do Zabbix
  */
 async function extractAlerts(page) {
     await page.waitForSelector('.list-table', { timeout: 10000 });
@@ -231,12 +266,12 @@ async function extractAlerts(page) {
 
             if (cells.length < 7) return;
 
-            // Extrai campos usando os índices corretos para MLGomes
-            const startTime = cells[1].innerText.trim();    // Time (índice 1)
-            const severity = cells[2].innerText.trim();     // Severity (índice 2)
-            const host = cells[4].innerText.trim();         // Host (índice 4)  
-            const problem = cells[5].innerText.trim();      // Problem (índice 5)
-            const durationStr = cells[6].innerText.trim();  // Duration (índice 6)
+            // Extrai campos usando os ï¿½ndices corretos para MLGomes
+            const startTime = cells[1].innerText.trim();    // Time (ï¿½ndice 1)
+            const severity = cells[2].innerText.trim();     // Severity (ï¿½ndice 2)
+            const host = cells[4].innerText.trim();         // Host (ï¿½ndice 4)  
+            const problem = cells[5].innerText.trim();      // Problem (ï¿½ndice 5)
+            const durationStr = cells[6].innerText.trim();  // Duration (ï¿½ndice 6)
 
             alertData.push({ host, problem, severity, startTime, durationStr });
         });
@@ -246,7 +281,7 @@ async function extractAlerts(page) {
 }
 
 /**
- * Função para extrair alertas do dashboard usando a página autenticada
+ * Funï¿½ï¿½o para extrair alertas do dashboard usando a pï¿½gina autenticada
  */
 async function viewAlerts(page) {
     console.log('?? Verificando alertas...');
@@ -256,7 +291,7 @@ async function viewAlerts(page) {
 }
 
 /**
- * Função para enviar alerta individual
+ * Funï¿½ï¿½o para enviar alerta individual
  */
 async function sendAlertMessage(chatId, alert) {
     const message = `Notificamos o seguinte evento:\n\n*Host:* ${alert.host}\n*Problema:* ${alert.problem}\n*Severidade:* ${alert.severity}\n\nEquipe BOC`;
@@ -267,10 +302,10 @@ async function sendAlertMessage(chatId, alert) {
 }
 
 /**
- * Função para enviar mensagem massiva em caso de mais de 10 alertas novos
+ * Funï¿½ï¿½o para enviar mensagem massiva em caso de mais de 10 alertas novos
  */
 async function sendMassiveMessage(controleNumber, count) {
-    const message = `?? Foram detectados ${count} alertas novos de uma só vez. Envio individual cancelado. Verifique imediatamente! ??\n\nEquipe BOC`;
+    const message = `?? Foram detectados ${count} alertas novos de uma sï¿½ vez. Envio individual cancelado. Verifique imediatamente! ??\n\nEquipe BOC`;
     console.log('?? Preparando para enviar mensagem massiva:', message);
     enqueueMessage({ chatId: controleNumber, message });
     // Substitui \x07 por console.log para evitar problemas em alguns terminais Linux
@@ -278,7 +313,7 @@ async function sendMassiveMessage(controleNumber, count) {
 }
 
 /**
- * Função para detectar o executável do Chrome/Chromium no Linux
+ * Funï¿½ï¿½o para detectar o executï¿½vel do Chrome/Chromium no Linux
  */
 function detectChromeBrowser() {
     const possiblePaths = [
@@ -298,14 +333,14 @@ function detectChromeBrowser() {
         }
     }
 
-    console.error('? Navegador Chrome/Chromium não encontrado. Instale com:');
+    console.error('? Navegador Chrome/Chromium nï¿½o encontrado. Instale com:');
     console.error('   sudo apt update && sudo apt install google-chrome-stable');
     console.error('   ou');
     console.error('   sudo apt update && sudo apt install chromium-browser');
     process.exit(1);
 }
 
-// Detecção do navegador baseada no sistema operacional
+// Detecï¿½ï¿½o do navegador baseada no sistema operacional
 let browserGC;
 if (os.platform() === 'linux') {
     browserGC = detectChromeBrowser();
@@ -314,14 +349,17 @@ if (os.platform() === 'linux') {
 } else if (os.platform() === 'darwin') {
     browserGC = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 } else {
-    console.error('? Sistema operacional não suportado.');
+    console.error('? Sistema operacional nï¿½o suportado.');
     process.exit(1);
 }
 
 /**
- * Função principal para processamento dos alertas
+ * Funï¿½ï¿½o principal para processamento dos alertas
  */
 async function processAlerts() {
+    // Carrega o estado dos alertas anteriores
+    carregarEstado();
+
     const browser = await puppeteer.launch({
         headless: true,
         executablePath: browserGC,
@@ -338,7 +376,7 @@ async function processAlerts() {
     try {
         const page = await checkZabbixConnection(browser);
         if (!page) {
-            console.log('?? Conexão com Zabbix falhou. Finalizando execução.');
+            console.log('?? Conexï¿½o com Zabbix falhou. Finalizando execuï¿½ï¿½o.');
             return;
         }
 
@@ -348,7 +386,7 @@ async function processAlerts() {
         const totalAlerts = alerts.length;
         console.log(`?? Total de alertas encontrados: ${totalAlerts}`);
 
-        // Carrega cache e cria Set para verificação rápida
+        // Carrega cache e cria Set para verificaï¿½ï¿½o rï¿½pida
         let cache = loadCache();
         let cacheSet = new Set(cache);
 
@@ -356,18 +394,18 @@ async function processAlerts() {
         console.log('?? Detalhes dos alertas encontrados:');
         alerts.forEach((alert, index) => {
             const mins = parseDurationToMinutes(alert.durationStr);
-            console.log(`  [${index + 1}] Host: ${alert.host} | Problema: ${alert.problem} | Severidade: ${alert.severity} | Duração: ${alert.durationStr} (${mins.toFixed(1)}min)`);
+            console.log(`  [${index + 1}] Host: ${alert.host} | Problema: ${alert.problem} | Severidade: ${alert.severity} | Duraï¿½ï¿½o: ${alert.durationStr} (${mins.toFixed(1)}min)`);
         });
 
-        // Aplica filtros de elegibilidade seguindo a lógica do código funcional
+        // Aplica filtros de elegibilidade seguindo a lï¿½gica do cï¿½digo funcional
         let newAlerts = [];
 
         for (let alert of alerts) {
             const key = `${alert.host}|${alert.problem}|${alert.startTime}`;
 
-            // Verifica se já está no cache
+            // Verifica se jï¿½ estï¿½ no cache
             if (cacheSet.has(key)) {
-                console.log(`? Alerta já processado (cache): ${alert.host} - ${alert.problem}`);
+                console.log(`? Alerta jï¿½ processado (cache): ${alert.host} - ${alert.problem}`);
                 continue;
             }
 
@@ -377,21 +415,21 @@ async function processAlerts() {
                 continue;
             }
 
-            // Filtra por duração
+            // Filtra por duraï¿½ï¿½o
             const mins = parseDurationToMinutes(alert.durationStr);
             if (mins <= MIN_DURATION || mins > MAX_DURATION) {
-                console.log(`? Alerta fora do range de duração (${mins.toFixed(1)}min): ${alert.host} - ${alert.problem}`);
+                console.log(`? Alerta fora do range de duraï¿½ï¿½o (${mins.toFixed(1)}min): ${alert.host} - ${alert.problem}`);
                 continue;
             }
 
-            // Se chegou até aqui, é elegível
-            console.log(`? Alerta elegível: ${alert.host} - ${alert.problem} (${mins.toFixed(1)}min)`);
+            // Se chegou atï¿½ aqui, ï¿½ elegï¿½vel
+            console.log(`? Alerta elegï¿½vel: ${alert.host} - ${alert.problem} (${mins.toFixed(1)}min)`);
             newAlerts.push({ ...alert, uniqueKey: key });
         }
 
-        console.log(`?? Alertas novos elegíveis: ${newAlerts.length} (Total de alertas: ${totalAlerts})`);
+        console.log(`?? Alertas novos elegï¿½veis: ${newAlerts.length} (Total de alertas: ${totalAlerts})`);
 
-        // Deduplicação (caso haja duplicatas dentro do próprio resultado)
+        // Deduplicaï¿½ï¿½o (caso haja duplicatas dentro do prï¿½prio resultado)
         const map = {};
         let hasDuplicates = false;
         newAlerts.forEach(alert => {
@@ -409,34 +447,57 @@ async function processAlerts() {
         }
 
         const deduplicatedAlerts = Object.values(map);
-        console.log(`?? Total após deduplicação: ${deduplicatedAlerts.length}`);
+        console.log(`?? Total apï¿½s deduplicaï¿½ï¿½o: ${deduplicatedAlerts.length}`);
 
         // Decide entre envio individual ou massivo
         if (deduplicatedAlerts.length > 10) {
             await sendMassiveMessage(controleNumber, deduplicatedAlerts.length);
         } else {
+            // Rastrear alertas ativos atuais
+            const alertasAtivos = new Set();
+            
             for (let alert of deduplicatedAlerts) {
                 await sendAlertMessage(chatId, alert);
                 cacheSet.add(alert.uniqueKey);
+                alertasAtivos.add(alert.uniqueKey);
+                
+                // Registrar no estado que foi notificado
+                if (!alertasEstado.has(alert.uniqueKey)) {
+                    alertasEstado.set(alert.uniqueKey, {
+                        alert: alert,
+                        notificado: true,
+                        timestamp: Date.now()
+                    });
+                }
+            }
+
+            // Verificar alertas que desapareceram (normalizaÃ§Ã£o)
+            for (const [chave, estado] of alertasEstado) {
+                if (!alertasAtivos.has(chave) && estado.notificado) {
+                    // Alerta foi notificado e agora desapareceu - enviar normalizaÃ§Ã£o
+                    await enviarNormalizacao(chatId, estado.alert);
+                    alertasEstado.delete(chave);
+                }
             }
         }
 
-        // Salva o cache atualizado
+        // Salva o cache e estado atualizado
         saveCache(Array.from(cacheSet));
+        salvarEstado();
 
     } catch (error) {
         console.error('Erro durante o processamento:', error);
     } finally {
         await browser.close();
-        console.log('?? Processamento de alertas concluído. Encerrando execução.');
+        console.log('?? Processamento de alertas concluï¿½do. Encerrando execuï¿½ï¿½o.');
     }
 }
 
 // Iniciar o processamento dos alertas
-console.log('? Iniciando verificação de alertas...');
+console.log('? Iniciando verificaï¿½ï¿½o de alertas...');
 processAlerts()
     .then(() => {
-        console.log('? Processamento concluído com sucesso.');
+        console.log('? Processamento concluï¿½do com sucesso.');
         process.exit(0);
     })
     .catch(error => {

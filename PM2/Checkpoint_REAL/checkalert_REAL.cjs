@@ -32,8 +32,10 @@ const controleNumber = process.env.WHATSAPP_GRUPO_CONTROLE; // Grupo interno par
  * Variáveis globais e cache
  */
 let cacheFile = path.join(__dirname, 'cache_REAL.json'); // Nome específico do cache
-const MIN_DURATION = 5; // minutos
-const MAX_DURATION = 30; // minutos
+let estadoFile = path.join(__dirname, 'estado_alertas_REAL.json'); // Arquivo de estado para normalização
+const MIN_DURATION = 2; // minutos
+const MAX_DURATION = 7; // minutos
+let alertasEstado = new Map(); // Map para rastrear estado dos alertas
 
 /**
  * Função para enviar mensagem para a API WhatsApp
@@ -116,6 +118,34 @@ function saveCache(cache) {
 }
 
 /**
+ * Função para carregar o estado dos alertas (para normalização)
+ */
+function carregarEstado() {
+    if (!fs.existsSync(estadoFile)) return;
+    try {
+        const data = JSON.parse(fs.readFileSync(estadoFile, 'utf8'));
+        alertasEstado = new Map(Object.entries(data));
+        console.log('✅ Estado de alertas carregado');
+    } catch (e) {
+        console.error(`Erro carregando estado: ${e.message}`);
+    }
+}
+
+/**
+ * Função para salvar o estado dos alertas
+ */
+function salvarEstado() {
+    try {
+        fs.writeFileSync(
+            estadoFile,
+            JSON.stringify(Object.fromEntries(alertasEstado), null, 2)
+        );
+    } catch (err) {
+        console.error('Erro ao salvar estado:', err);
+    }
+}
+
+/**
  * Função para envio de mensagens
  */
 function enqueueMessage({ chatId, message }) {
@@ -126,6 +156,15 @@ function enqueueMessage({ chatId, message }) {
     })
         .then(() => console.log(`Mensagem enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem para ${chatId}:`, err));
+}
+
+/**
+ * Função para enviar mensagem de normalização
+ */
+async function enviarNormalizacao(chatId, alerta) {
+    const mensagem = `*✅ Evento normalizado:*\n\n*🖥️ Host:* ${alerta.host}\n*📋 Evento:* ${alerta.problem}\n*⚠️ Severidade:* ${alerta.severity}\n\nO alerta não está mais ativo no monitoramento.\n\n*Equipe BOC*\n*Core | Technologies*`;
+    console.log(`🟢 Enviando normalização: ${alerta.host} - ${alerta.problem}`);
+    enqueueMessage({ chatId, message: mensagem });
 }
 
 /**
@@ -334,6 +373,9 @@ async function sendMassiveMessage(controleNumber, count) {
  * Função principal para processamento dos alertas - LÓGICA CORRIGIDA
  */
 async function processAlerts() {
+    // Carrega o estado dos alertas anteriores
+    carregarEstado();
+
     const browser = await puppeteer.launch({
         headless: true,
         args: [
@@ -424,14 +466,37 @@ async function processAlerts() {
         if (deduplicatedAlerts.length > 10) {
             await sendMassiveMessage(controleNumber, deduplicatedAlerts.length);
         } else {
+            // Rastrear alertas ativos atuais
+            const alertasAtivos = new Set();
+            
             for (let alert of deduplicatedAlerts) {
                 await sendAlertMessage(chatId, alert);
                 cacheSet.add(alert.uniqueKey);
+                alertasAtivos.add(alert.uniqueKey);
+                
+                // Registrar no estado que foi notificado
+                if (!alertasEstado.has(alert.uniqueKey)) {
+                    alertasEstado.set(alert.uniqueKey, {
+                        alert: alert,
+                        notificado: true,
+                        timestamp: Date.now()
+                    });
+                }
+            }
+
+            // Verificar alertas que desapareceram (normalização)
+            for (const [chave, estado] of alertasEstado) {
+                if (!alertasAtivos.has(chave) && estado.notificado) {
+                    // Alerta foi notificado e agora desapareceu - enviar normalização
+                    await enviarNormalizacao(chatId, estado.alert);
+                    alertasEstado.delete(chave);
+                }
             }
         }
 
-        // Salva o cache atualizado
+        // Salva o cache e estado atualizado
         saveCache(Array.from(cacheSet));
+        salvarEstado();
 
     } catch (error) {
         console.error('Erro durante o processamento:', error);
