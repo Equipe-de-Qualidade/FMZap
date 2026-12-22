@@ -203,14 +203,12 @@ async function checkBELENUSCheckpointAndSend() {
             timeout: 120000
         });
 
-        const passwordField = await page.$(
-            'input[data-test-subj="password"], input[name="password"], input#password, input[type="password"]'
-        );
+        const passwordSelector = 'input[data-test-subj="password"], input[name="password"], input#password, input[type="password"]';
+        const usernameSelector = 'input[data-test-subj="user-name"], input[name="username"], input[name="user"], input#username, input[autocomplete="username"], input[type="email"], input[type="text"]';
+        const passwordField = await page.$(passwordSelector);
 
         if (passwordField) {
-            const usernameField = await page.$(
-                'input[data-test-subj="user-name"], input[name="username"], input[name="user"], input#username, input[autocomplete="username"], input[type="email"], input[type="text"]'
-            );
+            const usernameField = await page.$(usernameSelector);
             if (!usernameField) {
                 throw new Error(`Campo de usuário não encontrado na tela de login do Wazuh (${page.url()}).`);
             }
@@ -224,10 +222,25 @@ async function checkBELENUSCheckpointAndSend() {
             if (submitButton) await submitButton.click();
             else await passwordField.press('Enter');
 
-            console.log("🟩 Login enviado, aguardando criação da sessão...");
-            await wait(5000);
+            console.log("🟩 Login enviado, aguardando confirmação do Wazuh...");
+            try {
+                await page.waitForFunction((selector) => {
+                    const fields = [...document.querySelectorAll(selector)];
+                    return fields.every((field) => {
+                        const style = window.getComputedStyle(field);
+                        return !field.getClientRects().length || style.visibility === 'hidden' || style.display === 'none';
+                    });
+                }, { timeout: 30000 }, passwordSelector);
+            } catch {
+                throw new Error(`O Wazuh continua exibindo o formulário de login após a tentativa (${page.url()}). Confira usuário e senha.`);
+            }
+            await wait(1500);
         } else {
-            console.log("🟩 Sessão do Wazuh já autenticada.");
+            const currentPath = new URL(page.url()).pathname.toLowerCase();
+            if (/login|auth/.test(currentPath)) {
+                throw new Error(`Página de autenticação do Wazuh carregada sem formulário de usuário e senha (${page.url()}).`);
+            }
+            console.log("🟩 Nenhum formulário de login visível; continuando para validar a sessão.");
         }
 
         /**
@@ -237,6 +250,9 @@ async function checkBELENUSCheckpointAndSend() {
             waitUntil: 'networkidle0',
             timeout: 90000
         });
+        if (await page.$(passwordSelector)) {
+            throw new Error(`O Wazuh voltou para o login ao abrir a página inicial (${page.url()}).`);
+        }
 
         console.log("🟩 Dashboard carregado, indo para Threat Hunter...");
 
@@ -247,6 +263,9 @@ async function checkBELENUSCheckpointAndSend() {
             waitUntil: 'networkidle0',
             timeout: 120000
         });
+        if (await page.$(passwordSelector)) {
+            throw new Error(`O Wazuh voltou para o login ao abrir o Threat Hunter (${page.url()}).`);
+        }
 
         /**
          * Aguardar renderização final
