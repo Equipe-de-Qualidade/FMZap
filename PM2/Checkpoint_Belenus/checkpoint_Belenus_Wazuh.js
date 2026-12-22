@@ -333,14 +333,7 @@ async function sendImageToWhatsAppBELENUS() {
         throw new Error(`Arquivo do checkpoint não encontrado: ${BELENUS_IMG_PATH}`);
     }
 
-    const dataHora = new Date().toLocaleTimeString('pt-br', {
-        timeZone: "America/Sao_Paulo",
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-    });
-
-    const mensagem = `Checkpoint ${dataHora} - Threat Hunter\n\nEquipe BOC`;
+    const mensagem = `*Checkpoint - WAZUH [BELENUS]*\n\n⏱️ Período das últimas 6 horas.\n\n*Equipe SOC*\n*Core | Technologies*`;
 
     await enviarMensagem(BELENUS_IMG_PATH, mensagem, BELENUS_CHAT_ID);
     console.log("Imagem enviada com sucesso!");
