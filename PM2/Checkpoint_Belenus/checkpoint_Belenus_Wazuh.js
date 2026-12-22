@@ -1,0 +1,311 @@
+/**
+ * APIs importadas para a execução do código
+ */
+require('module').globalPaths.push('../../node_modules');
+const puppeteer = require('puppeteer');
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const dotenv = require('dotenv');
+
+/**
+ * Carregar variáveis de ambiente do arquivo .env
+ */
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+/**
+ * Configurações específicas da BELENUS
+ */
+const BELENUS_WAZUH_URL = (process.env.WAZUH_BELENUS_URL || '').trim();
+const BELENUS_USERNAME = process.env.WAZUH_BELENUS_USERNAME;
+const BELENUS_PASSWORD = process.env.WAZUH_BELENUS_PASSWORD;
+const BELENUS_IMG_PATH = path.join(__dirname, 'img', 'Checkpoint_Belenus_Wazuh.png');
+const BELENUS_CHAT_ID = process.env.WHATSAPP_GRUPO_BELENUS_WAZUH;
+const INTERNAL_GRUPO = process.env.WHATSAPP_GRUPO_CONTROLE;
+
+/**
+ * Iniciar o processamento imediatamente
+ */
+console.log('🟩 Iniciando o checkpoint da BELENUS...');
+checkBELENUSCheckpointAndSend()
+    .then(() => console.log('🟩 Checkpoint concluído.'))
+    .catch(error => console.error('🔴 Erro na execução do checkpoint:', error));
+
+/**
+ * Função auxiliar para aguardar um determinado tempo (em ms)
+ */
+function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
+ * Função para enviar mensagem para a API WhatsApp
+ */
+async function enviarParaApi(data) {
+    return new Promise((resolve, reject) => {
+        const jsonData = JSON.stringify(data);
+
+        const apiToken = process.env.API_TOKEN;
+
+        const options = {
+            hostname: 'localhost',
+            port: 3241,
+            path: '/',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(jsonData),
+                'X-API-Token': apiToken
+            }
+        };
+
+        const req = http.request(options, (res) => {
+            let responseData = '';
+
+            res.on('data', (chunk) => {
+                responseData += chunk;
+            });
+
+            res.on('end', () => {
+                try {
+                    const response = JSON.parse(responseData);
+                    if (response.success) {
+                        resolve(response);
+                    } else {
+                        reject(new Error(response.error || 'Erro ao enviar mensagem'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            });
+        });
+
+        req.on('error', (error) => reject(error));
+
+        req.write(jsonData);
+        req.end();
+    });
+}
+
+/**
+ * Enviar texto pelo WhatsApp
+ */
+function enqueueMessage({ chatId, message }) {
+    enviarParaApi({
+        groupId: chatId,
+        message: message,
+        tipo: 1
+    })
+        .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
+        .catch(err => console.error(`Erro ao enviar mensagem WhatsApp:`, err));
+}
+
+/**
+ * Enviar mensagem com imagem
+ */
+async function enviarMensagem(screenshotPath, captionMessage, chatId, tentativas = 3) {
+    for (let i = 0; i < tentativas; i++) {
+        try {
+            await enviarParaApi({
+                groupId: chatId,
+                message: captionMessage,
+                imagePath: screenshotPath,
+                tipo: 1
+            });
+            console.log(`Imagem WhatsApp enviada para ${chatId}`);
+            break;
+        } catch (error) {
+            console.error(`Tentativa WhatsApp ${i+1} falhou`, error);
+            if (i === tentativas - 1) console.error("Todas falharam.");
+            else await wait(3000);
+        }
+    }
+
+}
+
+/**
+ * CHECKPOINT – ACESSAR THREAT HUNTER DO WAZUH 4.12
+ */
+async function checkBELENUSCheckpointAndSend() {
+
+    const missingConfig = [
+        ['WAZUH_BELENUS_URL', BELENUS_WAZUH_URL],
+        ['WAZUH_BELENUS_USERNAME', BELENUS_USERNAME],
+        ['WAZUH_BELENUS_PASSWORD', BELENUS_PASSWORD],
+        ['WHATSAPP_GRUPO_BELENUS_WAZUH', BELENUS_CHAT_ID]
+    ].filter(([, value]) => !value).map(([name]) => name);
+
+    if (missingConfig.length) {
+        throw new Error(`Variáveis de ambiente ausentes: ${missingConfig.join(', ')}`);
+    }
+
+    let wazuhOrigin;
+    try {
+        wazuhOrigin = new URL(BELENUS_WAZUH_URL).origin;
+    } catch {
+        throw new Error('WAZUH_BELENUS_URL precisa ser uma URL completa e válida do Threat Hunter.');
+    }
+    if (!['http:', 'https:'].includes(new URL(BELENUS_WAZUH_URL).protocol)) {
+        throw new Error('WAZUH_BELENUS_URL precisa começar com http:// ou https://.');
+    }
+
+    process.on("unhandledRejection", (reason) => {
+        console.error("⚠ UnhandledRejection:", reason);
+    });
+
+    process.on("uncaughtException", (err) => {
+        console.error("⚠ UncaughtException:", err);
+    });
+
+    /**
+     * Puppeteer – Configuração para evitar crash no Threat Hunter
+     */
+    const browser = await puppeteer.launch({
+        headless: false,
+        ignoreHTTPSErrors: true,
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+
+            '--ignore-certificate-errors',
+            '--allow-insecure-localhost',
+
+            '--disable-gpu',
+            '--disable-webgl',
+            '--disable-webgl2',
+            '--disable-accelerated-2d-canvas',
+            '--disable-software-rasterizer',
+
+            '--disable-dev-shm-usage',
+
+            '--no-default-browser-check',
+            '--no-first-run',
+            '--disable-features=IsolateOrigins,site-per-process'
+        ]
+    });
+
+    const page = await browser.newPage();
+
+    page.on("pageerror", (err) => console.error("⚠ Erro no carregamento da página:", err));
+    page.on("error", (err) => console.error("⚠ Erro do Puppeteer:", err));
+
+    await page.setViewport({ width: 1920, height: 1080 });
+
+    try {
+        /**
+         * LOGIN NO WAZUH – Fluxo compatível com Wazuh 4.12
+         */
+        await page.goto(new URL('/login', wazuhOrigin).toString(), {
+            waitUntil: 'networkidle0',
+            timeout: 90000
+        });
+
+        await page.type('input[data-test-subj="user-name"]', BELENUS_USERNAME, { delay: 50 });
+        await page.type('input[data-test-subj="password"]', BELENUS_PASSWORD, { delay: 50 });
+
+        await page.click('button[data-test-subj="submit"]');
+        console.log("🟩 Login efetuado, aguardando criação da sessão...");
+
+        /**
+         * ESSENCIAL: aguardar sessão inicial
+         */
+        await wait(5000);
+
+        /**
+         * Wazuh 4.12 → sempre carregar o dashboard antes do Threat Hunter
+         */
+        await page.goto(new URL('/app/wz-home', wazuhOrigin).toString(), {
+            waitUntil: 'networkidle0',
+            timeout: 90000
+        });
+
+        console.log("🟩 Dashboard carregado, indo para Threat Hunter...");
+
+        /**
+         * URL correta do Threat Hunter no Wazuh 4.12
+         */
+        await page.goto(BELENUS_WAZUH_URL, {
+            waitUntil: 'networkidle0',
+            timeout: 120000
+        });
+
+        /**
+         * Aguardar renderização final
+         */
+        await wait(8000);
+
+        /**
+         * Este seletor é o que SEMPRE existe no 4.12
+         */
+        await page.waitForSelector('.euiLoadingSpinner', { hidden: true, timeout: 60000 });
+
+        console.log("🟩 Threat Hunter carregado sem crash.");
+
+
+        /**
+         * SALVAR PRINT
+         */
+        const imgDir = path.dirname(BELENUS_IMG_PATH);
+        if (!fs.existsSync(imgDir)) fs.mkdirSync(imgDir, { recursive: true });
+
+        await page.screenshot({
+            path: BELENUS_IMG_PATH,
+            fullPage: true
+        });
+
+        console.log(`📸 Screenshot salvo em ${BELENUS_IMG_PATH}`);
+
+        /**
+         * Enviar pelo WhatsApp
+         */
+        await sendImageToWhatsAppBELENUS();
+
+        try { await browser.close(); } catch {}
+
+    } catch (error) {
+
+        console.error("🔴 Erro ao capturar Threat Hunter:", error);
+
+        enqueueMessage({
+            chatId: INTERNAL_GRUPO,
+            message: `❌ Erro Threat Hunter: ${error.message}`
+        });
+
+        try { await browser.close(); } catch {}
+
+        return;
+    }
+}
+
+/**
+ * Envia a imagem para o WhatsApp
+ */
+async function sendImageToWhatsAppBELENUS() {
+    console.log(`Enviando checkpoint BELENUS para ${BELENUS_CHAT_ID}`);
+
+    if (!fs.existsSync(BELENUS_IMG_PATH)) {
+        console.log('❌ Arquivo não encontrado.');
+        return;
+    }
+
+    try {
+        const dataHora = new Date().toLocaleTimeString('pt-br', {
+            timeZone: "America/Sao_Paulo",
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        });
+
+        const mensagem = `Checkpoint ${dataHora} - Threat Hunter\n\nEquipe BOC`;
+
+        await enviarMensagem(BELENUS_IMG_PATH, mensagem, BELENUS_CHAT_ID);
+        console.log("Imagem enviada com sucesso!");
+
+    } catch (err) {
+        console.error("Erro ao enviar imagem:", err);
+        enqueueMessage({
+            chatId: INTERNAL_GRUPO,
+            message: `❌ Erro ao enviar imagem: ${err.message}`
+        });
+    }
+}
