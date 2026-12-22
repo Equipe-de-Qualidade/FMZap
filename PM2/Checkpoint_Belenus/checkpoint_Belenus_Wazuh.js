@@ -161,7 +161,7 @@ async function checkBELENUSCheckpointAndSend() {
      * Puppeteer – Configuração para evitar crash no Threat Hunter
      */
     const browser = await puppeteer.launch({
-        headless: false,
+        headless: true,
         ignoreHTTPSErrors: true,
         args: [
             '--no-sandbox',
