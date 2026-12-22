@@ -38,6 +38,22 @@ function wait(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+function threatHunterUrlForLastSixHours() {
+    const targetUrl = new URL(BELENUS_WAZUH_URL);
+    let fragment = targetUrl.hash || '#/overview/?tab=general&tabView=dashboard';
+    const sixHourRange = 'time:(from:now-6h,to:now)';
+
+    if (/time:\(from:[^)]*\)/.test(fragment)) {
+        fragment = fragment.replace(/time:\(from:[^)]*\)/, sixHourRange);
+    } else {
+        const globalState = `_g=(filters:!(),refreshInterval:(pause:!t,value:0),${sixHourRange})`;
+        fragment += `${fragment.includes('?') ? '&' : '?'}${globalState}`;
+    }
+
+    targetUrl.hash = fragment;
+    return targetUrl.toString();
+}
+
 /**
  * Função para enviar mensagem para a API WhatsApp
  */
@@ -198,7 +214,7 @@ async function checkBELENUSCheckpointAndSend() {
          * Acessa o Threat Hunter. O Wazuh redireciona para o login quando
          * ainda não existe uma sessão autenticada.
          */
-        await page.goto(BELENUS_WAZUH_URL, {
+        await page.goto(threatHunterUrlForLastSixHours(), {
             waitUntil: 'networkidle0',
             timeout: 120000
         });
@@ -268,7 +284,7 @@ async function checkBELENUSCheckpointAndSend() {
         /**
          * URL correta do Threat Hunter no Wazuh 4.12
          */
-        await page.goto(BELENUS_WAZUH_URL, {
+        await page.goto(threatHunterUrlForLastSixHours(), {
             waitUntil: 'networkidle0',
             timeout: 120000
         });

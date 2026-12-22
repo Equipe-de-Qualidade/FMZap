@@ -24,7 +24,7 @@ Os scripts desta seção autenticam no Zabbix, coletam eventos e notificam os de
 |---|---|
 | `PM2/Checkpoint_Belenus/checkalert_Belenus_Comercial.cjs` | Verifica alertas do Zabbix da Belenus no fluxo comercial e encaminha notificações. |
 | `PM2/Checkpoint_Belenus/checkalert_Belenus_Noturno.cjs` | Variante de monitoramento de alertas da Belenus para o período noturno. |
-| `PM2/Checkpoint_Belenus/checkpoint_Belenus_Wazuh.js` | Usa `WAZUH_BELENUS_URL` como endereço completo do Threat Hunter, acessa o login e a página inicial pela mesma origem, captura a tela e envia somente por WhatsApp ao destino separado `WHATSAPP_GRUPO_BELENUS_WAZUH`. |
+| `PM2/Checkpoint_Belenus/checkpoint_Belenus_Wazuh.js` | Usa `WAZUH_BELENUS_URL` como endereço completo do Threat Hunter, força a janela das últimas 6 horas, valida o login, captura a tela e envia somente por WhatsApp ao destino separado `WHATSAPP_GRUPO_BELENUS_WAZUH`. |
 | `PM2/Checkpoint_MLGomes/checkalert_MLGomes.cjs` | Monitora alertas do Zabbix da MLGomes, evita reenvios e encaminha alertas e normalizações. |
 | `PM2/Checkpoint_MLGomes/checkalert_MLGomes_debug.cjs` | Variante de depuração do monitor de alertas da MLGomes. |
 | `PM2/Checkpoint_Nippokar/checkalert_Nippokar.cjs` | Monitora alertas do Zabbix da Nippokar e encaminha notificações com controle de duplicatas. |
