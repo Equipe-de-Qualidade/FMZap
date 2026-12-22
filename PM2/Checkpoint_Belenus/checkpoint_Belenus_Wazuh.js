@@ -217,7 +217,7 @@ async function checkBELENUSCheckpointAndSend() {
             await passwordField.type(BELENUS_PASSWORD, { delay: 50 });
 
             const submitButton = await page.$(
-                'button[data-test-subj="submit"], button[type="submit"], input[type="submit"], form button'
+                'button[data-test-subj="submit"], form button[type="submit"], input[type="submit"]'
             );
             if (submitButton) await submitButton.click();
             else await passwordField.press('Enter');
@@ -232,7 +232,16 @@ async function checkBELENUSCheckpointAndSend() {
                     });
                 }, { timeout: 30000 }, passwordSelector);
             } catch {
-                throw new Error(`O Wazuh continua exibindo o formulário de login após a tentativa (${page.url()}). Confira usuário e senha.`);
+                const loginError = await page.evaluate(() => {
+                    const selectors = '[role="alert"], [data-test-subj*="error"], .euiFormErrorText, .euiCallOut--danger';
+                    return [...document.querySelectorAll(selectors)]
+                        .map((element) => element.textContent.trim())
+                        .filter(Boolean)
+                        .join(' | ')
+                        .slice(0, 300);
+                }).catch(() => '');
+                const detail = loginError ? ` Mensagem do Wazuh: ${loginError}` : ' Confira usuário e senha no .env do servidor.';
+                throw new Error(`O Wazuh continua exibindo o formulário de login após a tentativa (${page.url()}).${detail}`);
             }
             await wait(1500);
         } else {
