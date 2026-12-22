@@ -94,7 +94,7 @@ function enqueueMessage({ chatId, message }) {
     enviarParaApi({
         groupId: chatId,
         message: message,
-        tipo: 1
+        tipo: 2
     })
         .then(() => console.log(`Mensagem WhatsApp enviada para ${chatId}`))
         .catch(err => console.error(`Erro ao enviar mensagem WhatsApp:`, err));
@@ -104,6 +104,7 @@ function enqueueMessage({ chatId, message }) {
  * Enviar mensagem com imagem
  */
 async function enviarMensagem(screenshotPath, captionMessage, chatId, tentativas = 3) {
+    let ultimoErro;
     for (let i = 0; i < tentativas; i++) {
         try {
             await enviarParaApi({
@@ -113,14 +114,15 @@ async function enviarMensagem(screenshotPath, captionMessage, chatId, tentativas
                 tipo: 1
             });
             console.log(`Imagem WhatsApp enviada para ${chatId}`);
-            break;
+            return;
         } catch (error) {
+            ultimoErro = error;
             console.error(`Tentativa WhatsApp ${i+1} falhou`, error);
             if (i === tentativas - 1) console.error("Todas falharam.");
             else await wait(3000);
         }
     }
-
+    throw ultimoErro;
 }
 
 /**
@@ -193,23 +195,40 @@ async function checkBELENUSCheckpointAndSend() {
 
     try {
         /**
-         * LOGIN NO WAZUH – Fluxo compatível com Wazuh 4.12
+         * Acessa o Threat Hunter. O Wazuh redireciona para o login quando
+         * ainda não existe uma sessão autenticada.
          */
-        await page.goto(new URL('/login', wazuhOrigin).toString(), {
+        await page.goto(BELENUS_WAZUH_URL, {
             waitUntil: 'networkidle0',
-            timeout: 90000
+            timeout: 120000
         });
 
-        await page.type('input[data-test-subj="user-name"]', BELENUS_USERNAME, { delay: 50 });
-        await page.type('input[data-test-subj="password"]', BELENUS_PASSWORD, { delay: 50 });
+        const passwordField = await page.$(
+            'input[data-test-subj="password"], input[name="password"], input#password, input[type="password"]'
+        );
 
-        await page.click('button[data-test-subj="submit"]');
-        console.log("🟩 Login efetuado, aguardando criação da sessão...");
+        if (passwordField) {
+            const usernameField = await page.$(
+                'input[data-test-subj="user-name"], input[name="username"], input[name="user"], input#username, input[autocomplete="username"], input[type="email"], input[type="text"]'
+            );
+            if (!usernameField) {
+                throw new Error(`Campo de usuário não encontrado na tela de login do Wazuh (${page.url()}).`);
+            }
 
-        /**
-         * ESSENCIAL: aguardar sessão inicial
-         */
-        await wait(5000);
+            await usernameField.type(BELENUS_USERNAME, { delay: 50 });
+            await passwordField.type(BELENUS_PASSWORD, { delay: 50 });
+
+            const submitButton = await page.$(
+                'button[data-test-subj="submit"], button[type="submit"], input[type="submit"], form button'
+            );
+            if (submitButton) await submitButton.click();
+            else await passwordField.press('Enter');
+
+            console.log("🟩 Login enviado, aguardando criação da sessão...");
+            await wait(5000);
+        } else {
+            console.log("🟩 Sessão do Wazuh já autenticada.");
+        }
 
         /**
          * Wazuh 4.12 → sempre carregar o dashboard antes do Threat Hunter
@@ -272,8 +291,7 @@ async function checkBELENUSCheckpointAndSend() {
         });
 
         try { await browser.close(); } catch {}
-
-        return;
+        throw error;
     }
 }
 
@@ -284,28 +302,18 @@ async function sendImageToWhatsAppBELENUS() {
     console.log(`Enviando checkpoint BELENUS para ${BELENUS_CHAT_ID}`);
 
     if (!fs.existsSync(BELENUS_IMG_PATH)) {
-        console.log('❌ Arquivo não encontrado.');
-        return;
+        throw new Error(`Arquivo do checkpoint não encontrado: ${BELENUS_IMG_PATH}`);
     }
 
-    try {
-        const dataHora = new Date().toLocaleTimeString('pt-br', {
-            timeZone: "America/Sao_Paulo",
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false
-        });
+    const dataHora = new Date().toLocaleTimeString('pt-br', {
+        timeZone: "America/Sao_Paulo",
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+    });
 
-        const mensagem = `Checkpoint ${dataHora} - Threat Hunter\n\nEquipe BOC`;
+    const mensagem = `Checkpoint ${dataHora} - Threat Hunter\n\nEquipe BOC`;
 
-        await enviarMensagem(BELENUS_IMG_PATH, mensagem, BELENUS_CHAT_ID);
-        console.log("Imagem enviada com sucesso!");
-
-    } catch (err) {
-        console.error("Erro ao enviar imagem:", err);
-        enqueueMessage({
-            chatId: INTERNAL_GRUPO,
-            message: `❌ Erro ao enviar imagem: ${err.message}`
-        });
-    }
+    await enviarMensagem(BELENUS_IMG_PATH, mensagem, BELENUS_CHAT_ID);
+    console.log("Imagem enviada com sucesso!");
 }
