@@ -1,13 +1,11 @@
 # Relatório de scripts do FMZap
 
-**Escopo:** arquivos de código e automação do projeto `FMZap/`, excluindo dependências em `node_modules`, metadados Git e dados de sessão/autenticação gerados pelo WhatsApp. Foram encontrados **28 scripts**.
+**Escopo:** arquivos de código e automação do projeto `FMZap/`, excluindo dependências em `node_modules`, metadados Git e dados de sessão/autenticação gerados pelo WhatsApp. Foram encontrados **26 scripts**. O monitoramento Grafana da Agência Estado foi movido para o projeto independente `../grafana-monitor-ae/`.
 
 ## Monitoramento e checkpoints
 
 | Arquivo | Função identificada |
 |---|---|
-| `PM2/AE/checkpoint_AE.cjs` | Abre o Grafana da Agência Estado com Puppeteer, captura o dashboard de monitoramento e solicita o envio do checkpoint pela API local de WhatsApp. Inclui verificação de horário. |
-| `PM2/AE/grafana_bot.cjs` | Monitora alertas do Grafana da Agência Estado, mantém estado para evitar repetição e encaminha alertas novos pela API de WhatsApp. |
 | `PM2/Checkpoint_LIBBS/checkpoint_LIBBS.js` | Acessa o Zabbix da LIBBS com Puppeteer e gera uma captura de tela do dashboard de checkpoint. |
 | `PM2/Checkpoint_Copastur/checkpoint_copastur.js` | Acessa o Wazuh da Copastur, abre o Threat Hunter, captura a tela e envia a imagem pelo WhatsApp e Telegram; em caso de falha, tenta notificar o grupo de controle. |
 | `PM2/Checkpoint_MLGomes/checkpoint_MLGomes.cjs` | Acessa o Zabbix da MLGomes, captura o dashboard e envia a imagem e avisos pelos canais configurados no projeto. |
