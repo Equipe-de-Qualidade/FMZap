@@ -1,6 +1,6 @@
 # Relatório de scripts do FMZap
 
-**Escopo:** arquivos de código e automação do projeto `FMZap/`, excluindo dependências em `node_modules`, metadados Git e dados de sessão/autenticação gerados pelo WhatsApp. Foram encontrados **26 scripts**. O monitoramento Grafana da Agência Estado foi movido para o projeto independente `../grafana-monitor-ae/`.
+**Escopo:** arquivos de código e automação do projeto `FMZap/`, excluindo dependências em `node_modules`, metadados Git e dados de sessão/autenticação gerados pelo WhatsApp. Foram encontrados **26 scripts**. O monitoramento da Agência Estado foi movido para o projeto independente `../grafana-monitor-ae/`.
 
 ## Monitoramento e checkpoints
 
